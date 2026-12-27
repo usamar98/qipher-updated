@@ -98,6 +98,7 @@ p { margin: 0 0 12px; }
 .wordmark .product { color: var(--text-faint); }
 .status-dot { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--text-dim); }
 .status-dot::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--allow); }
+.status-dot.disconnected::before { background: var(--challenge); }
 
 /* ---------- shell ---------- */
 .shell { display: flex; min-height: calc(100vh - 44px); }

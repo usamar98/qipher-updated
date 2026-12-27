@@ -5,3 +5,4 @@ spike/.build/
 __pycache__/
 claude.cmd
 *.egg-info/
+.vercel/

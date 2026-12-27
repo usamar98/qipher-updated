@@ -90,6 +90,14 @@ make test        # Go unit tests + real gVisor integration test
 make e2e         # local sandboxd + Python SDK end-to-end tests
 ```
 
+## Vercel dashboard
+
+Use the repository root as the Vercel **Root Directory** (leave the field empty) and select **Other** as the Framework Preset. Keep the build, install and output overrides off. The root `vercel.json` runs `node scripts/build-vercel.mjs`, which publishes the dashboard using Vercel's Build Output API. The `sdk/python` directory contains a client library.
+
+Without a backend, the dashboard offers Overview and Docs with sign-in disabled. To enable sign-in and the playground, deploy `sandboxd` on Linux as described below, then check `/health` and `/api/config` on its HTTPS origin. Set **SANDBOX_API_URL** in the Vercel project to that origin, for example `https://sandbox.example.com`, and redeploy. Use only a server you trust to handle passwords, session cookies and API requests. Leave API keys out of the build.
+
+Vercel forwards API requests to that server. The Linux host runs gVisor or Firecracker, stores SQLite data and serves wildcard preview URLs. For wallet sign-in, open the dashboard on the server's own domain so that the signed domain matches the browser.
+
 ## Deploying to a VPS (Hostinger or any Ubuntu 24.04 / Debian 12+ server)
 
 1. **DNS:** point `sandbox.example.com` and `*.sandbox.example.com` at the server.

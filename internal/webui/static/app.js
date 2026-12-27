@@ -7,6 +7,7 @@
 
 const BRAND = "VetoProtocol Sandbox";
 const CSRF = { "X-Requested-With": "sandbox-web" };
+const disconnected = document.documentElement.hasAttribute("data-disconnected");
 
 const SAMPLE_CODE = `import pandas as pd
 import matplotlib.pyplot as plt
@@ -190,18 +191,21 @@ function route() {
 function topbar() {
   return h("header", { class: "topbar" },
     h("a", { class: "wordmark", href: "#/overview", "aria-label": BRAND }, mark(), h("span", {}, "veto"), h("span", { class: "product" }, "/ sandbox")),
-    h("span", { class: "status-dot" }, "systems operational"));
+    disconnected ? h("span", { class: "status-dot disconnected" }, "API disconnected")
+      : h("span", { class: "status-dot" }, "systems operational"));
 }
 
 async function render() {
   cleanups.forEach((fn) => fn());
   cleanups = [];
   const root = document.getElementById("app");
-  if (!state.me) {
+  if (!state.me && !disconnected) {
     root.replaceChildren(topbar(), AuthPage());
     return;
   }
-  const current = route();
+  const available = (id) => !disconnected || id === "overview" || id === "docs";
+  const requested = route();
+  const current = available(requested) ? requested : "overview";
   const main = h("main", { id: "main", class: "main grid-ground" });
   const rail = h("nav", { class: "rail", "aria-label": "Sections" },
     h("div", { class: "rail-head" },
@@ -211,9 +215,10 @@ async function render() {
         h("div", { class: "truncate", style: "font-size:12px;margin-top:3px" }, "sandbox"))),
     h("div", { class: "rail-section" },
       h("div", { class: "rail-label" }, "overview"),
-      NAV.map(([id, label]) =>
-        h("a", { class: "rail-row", href: `#/${id}`, "aria-current": id === current ? "page" : null }, icon(id), h("span", {}, label)))),
-    h("div", { class: "rail-foot" },
+      NAV.map(([id, label]) => available(id)
+        ? h("a", { class: "rail-row", href: `#/${id}`, "aria-current": id === current ? "page" : null }, icon(id), h("span", {}, label))
+        : h("button", { class: "rail-row", disabled: true, title: "Connect a sandbox server to enable this section" }, icon(id), h("span", {}, label)))),
+    state.me && h("div", { class: "rail-foot" },
       h("button", { class: "rail-row", onclick: logout }, icon("signout"), h("span", {}, "Sign out")),
       h("a", { class: "rail-row help", href: "https://vetoprotocol.live", target: "_blank", rel: "noopener noreferrer" }, icon("help"), h("span", {}, "Get Help")),
       h("div", { class: "rail-user" },
@@ -363,6 +368,20 @@ function AuthPage() {
 // ---------------------------------------------------------------- overview
 
 async function Overview(main) {
+  if (disconnected) {
+    main.append(
+      pageHead("overview", BRAND, "Run Python, shell commands and web apps in isolated Linux sandboxes.",
+        h("button", { class: "solid", disabled: true, "aria-describedby": "server-status" }, "Sign in")),
+      panel("Server connection", "Offline", padded(
+        h("p", { id: "server-status", class: "dim" }, "Sign-in, the playground and API keys are disabled until a sandbox server is connected."),
+        h("div", { class: "row" },
+          h("a", { class: "btn solid", href: "https://github.com/usamar98/qipher-updated#vercel-dashboard" }, "Server setup ↗"),
+          h("button", { onclick: go("docs") }, "Read the docs →")))),
+      panel("Quickstart", "Python SDK", padded(
+        h("p", { class: "dim" }, "Once connected, replace the example URL and API key with your own."),
+        quickstartSnippet())));
+    return;
+  }
   const [running, usage] = await Promise.all([api("GET", "/sandboxes"), api("GET", "/usage")]);
   main.append(
     pageHead("overview",
@@ -389,7 +408,7 @@ function quickstartSnippet() {
     h("span", { class: "c" }, "# 1. Install the SDK\n"),
     "pip install vetoprotocol-sandbox\n\n",
     h("span", { class: "c" }, "# 2. Configure\n"),
-    `export SANDBOX_API_URL=${location.origin}\n`,
+    `export SANDBOX_API_URL=${disconnected ? "https://sandbox.example.com" : location.origin}\n`,
     "export SANDBOX_API_KEY=sk_...\n\n",
     h("span", { class: "c" }, "# 3. Run code in a sandbox\n"),
     "from vetoprotocol_sandbox import Sandbox\n\n",
@@ -558,7 +577,7 @@ w = sbx.files.watch_dir("data", lambda ev: print(ev.type, ev.name), recursive=Tr
 w.stop()                     # watch_dir needs vetoprotocol-sandbox 0.4.0+`),
     section("PREVIEW URLS", "PUBLIC", "Any server listening inside the sandbox gets a public HTTPS URL.",
       `sbx.commands.run("python3 -m http.server 8000", background=True, timeout=None)
-sbx.get_url(8000)   # https://8000-<sandbox-id>.${state.config.preview_domain || "<domain>"}`));
+sbx.get_url(8000)   # https://8000-<sandbox-id>.${state.config?.preview_domain || "<domain>"}`));
 }
 
 // ---------------------------------------------------------------- playground
@@ -1176,8 +1195,11 @@ function PreviewPane() {
 // ---------------------------------------------------------------- boot
 
 async function boot() {
-  state.config = await api("GET", "/api/config");
-  state.me = await api("GET", "/auth/me").catch(() => null);
+  if (!disconnected) {
+    state.config = await api("GET", "/api/config");
+    if (!state.config?.runtime) throw new Error("The sandbox server did not return its configuration.");
+    state.me = await api("GET", "/auth/me").catch(() => null);
+  }
   document.title = BRAND;
   window.addEventListener("hashchange", render);
   render();
