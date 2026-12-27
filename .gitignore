@@ -1,0 +1,7 @@
+var/
+.build/
+dist/
+spike/.build/
+__pycache__/
+claude.cmd
+*.egg-info/

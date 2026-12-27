@@ -1,0 +1,24 @@
+# TLS front end for sandboxd. Serves the API on https://<domain> and preview
+# URLs on https://<port>-<sandbox-id>.<domain>. Certificates are issued on
+# demand, but only for hosts sandboxd approves (the domain itself and
+# preview hosts of sandboxes that exist), so nobody can make Caddy request
+# certificates for arbitrary names.
+{
+	on_demand_tls {
+		ask http://127.0.0.1:8080/internal/tls-ask
+	}
+}
+
+https:// {
+	tls {
+		on_demand
+	}
+
+	@internal path /internal/*
+	respond @internal 404
+
+	reverse_proxy 127.0.0.1:8080 {
+		# Stream command and code output as it is produced.
+		flush_interval -1
+	}
+}
