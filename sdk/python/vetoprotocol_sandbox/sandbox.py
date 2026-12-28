@@ -1,4 +1,4 @@
-"""Python SDK for VetoProtocol Sandbox (standard library only)."""
+"""Python SDK for Qipher (standard library only)."""
 
 from __future__ import annotations
 

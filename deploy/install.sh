@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install VetoProtocol Sandbox on a fresh Ubuntu 24.04 / Debian 12+ VPS.
+# Install Qipher on a fresh Ubuntu 24.04 / Debian 12+ VPS.
 # Run as root from the unpacked release (made with `make dist`):
 #
 #   sudo ./deploy/install.sh --domain sandbox.example.com

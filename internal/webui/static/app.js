@@ -1,11 +1,11 @@
-// VetoProtocol Sandbox web app: dashboard + playground. No dependencies, no
-// build step. Visual language follows the VetoProtocol dashboard.
+// Qipher web app: dashboard + playground. No dependencies, no
+// build step for the Go server.
 //
 // Security: everything coming from a sandbox is inserted with textContent
 // (via h()), never innerHTML. HTML results render in sandboxed iframes with
 // scripts disabled, and charts as data: images.
 
-const BRAND = "VetoProtocol Sandbox";
+const BRAND = "Qipher";
 const CSRF = { "X-Requested-With": "sandbox-web" };
 const disconnected = document.documentElement.hasAttribute("data-disconnected");
 
@@ -53,13 +53,18 @@ function svg(attrs, shapes) {
   return el;
 }
 
-/** The VetoProtocol wireframe V. */
-const mark = (size = 18) => svg({ width: size, height: size, viewBox: "0 0 24 24", "stroke-width": "1.1", "stroke-linejoin": "round" }, [
-  ["path", { d: "M3 4h5l4 13 4-13h5l-6.5 16h-5L3 4z" }],
-  ["path", { d: "M8 4l4 13 4-13", opacity: "0.4" }],
-]);
+// Use the supplied artwork at both wordmark and sign-in sizes.
+const mark = () => h("span", { class: "brand-mark", "aria-hidden": "true" },
+  h("img", { src: "/static/qipher.png", alt: "", width: 60, height: 60 }));
 
 const ICONS = {
+  lock: [["rect", { x: 5, y: 10, width: 14, height: 11, rx: 2 }], ["path", { d: "M8 10V7a4 4 0 0 1 8 0v3" }]],
+  wallet: [["path", { d: "M19 8V5H5a2 2 0 0 0 0 4h15v11H5a2 2 0 0 1-2-2V7m17 5h-5v5h5" }]],
+  external: [["path", { d: "M5 19 19 5M6 5h13v13" }]],
+  arrow: [["path", { d: "M4 12h16m-7-7 7 7-7 7" }]],
+  code: [["path", { d: "m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18" }]],
+  copy: [["rect", { x: 8, y: 8, width: 12, height: 13, rx: 2 }], ["path", { d: "M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2" }]],
+  check: [["path", { d: "m4 12 5 5L20 6" }]],
   overview: [["rect", { x: 3, y: 3, width: 8, height: 8 }], ["rect", { x: 13, y: 3, width: 8, height: 8 }], ["rect", { x: 3, y: 13, width: 8, height: 8 }], ["rect", { x: 13, y: 13, width: 8, height: 8 }]],
   playground: [["polyline", { points: "4 17 10 11 4 5" }], ["line", { x1: 12, y1: 19, x2: 20, y2: 19 }]],
   sandboxes: [["path", { d: "M21 8l-9-5-9 5 9 5 9-5z" }], ["path", { d: "M3 8v8l9 5 9-5V8" }], ["line", { x1: 12, y1: 13, x2: 12, y2: 21 }]],
@@ -68,15 +73,14 @@ const ICONS = {
   signout: [["path", { d: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" }], ["polyline", { points: "16 17 21 12 16 7" }], ["line", { x1: 21, y1: 12, x2: 9, y2: 12 }]],
   help: [["circle", { cx: 12, cy: 12, r: 10 }], ["path", { d: "M9.5 9a2.5 2.5 0 0 1 5 0c0 1.5-2.5 2-2.5 4" }], ["circle", { cx: 12, cy: 17, r: 0.6, fill: "currentColor", stroke: "none" }]],
 };
-const icon = (name) => svg({ width: 13, height: 13, viewBox: "0 0 24 24", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" }, ICONS[name]);
+const icon = (name) => svg({ width: 18, height: 18, viewBox: "0 0 24 24", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" }, ICONS[name]);
 
-/** Bordered panel with the chrome bar: TITLE, meta, three decorative dots. */
+/** Shared panel heading and content. */
 function panel(title, meta, ...body) {
   return h("section", { class: "panel" },
     h("header", { class: "panel-head" },
       h("span", { class: "title" }, title),
-      meta ? h("span", { class: "meta" }, meta) : null,
-      h("span", { class: "dots", "aria-hidden": "true" }, h("span"), h("span"), h("span"))),
+      meta ? h("span", { class: "meta" }, meta) : null),
     body);
 }
 const padded = (...children) => h("div", { class: "panel-body" }, children);
@@ -188,11 +192,16 @@ function route() {
   return PAGES[name] ? name : "overview";
 }
 
-function topbar() {
+function topbar(current) {
   return h("header", { class: "topbar" },
-    h("a", { class: "wordmark", href: "#/overview", "aria-label": BRAND }, mark(), h("span", {}, "veto"), h("span", { class: "product" }, "/ sandbox")),
+    h("a", { class: "wordmark", href: "#/overview", "aria-label": BRAND }, mark(), BRAND),
+    current && h("div", { class: "breadcrumb" }, "Workspace", h("span", {}, "/"), h("strong", {}, NAV.find(([id]) => id === current)[1])),
     disconnected ? h("span", { class: "status-dot disconnected" }, "API disconnected")
-      : h("span", { class: "status-dot" }, "systems operational"));
+      : h("span", { class: "status-dot" }, "API connected"),
+    disconnected && h("button", {
+      class: "wallet-link", disabled: true, title: "Connect a sandbox server to sign in",
+      "aria-label": "Sign in with MetaMask",
+    }, icon("wallet"), h("span", {}, "Sign in with "), "MetaMask"));
 }
 
 async function render() {
@@ -207,27 +216,26 @@ async function render() {
   const requested = route();
   const current = available(requested) ? requested : "overview";
   const main = h("main", { id: "main", class: "main grid-ground" });
+  const navItem = ([id, label]) => available(id)
+    ? h("a", { class: "rail-row", href: `#/${id}`, "aria-current": id === current ? "page" : null }, icon(id), label)
+    : h("button", { class: "rail-row", disabled: true, title: "Connect a sandbox server to enable this section" }, icon(id), label, icon("lock"));
   const rail = h("nav", { class: "rail", "aria-label": "Sections" },
-    h("div", { class: "rail-head" },
-      h("span", { class: "avatar", style: "width:22px;height:22px", "aria-hidden": "true" }, "S"),
-      h("div", { style: "min-width:0;flex:1" },
-        h("div", { class: "tiny-label" }, "product"),
-        h("div", { class: "truncate", style: "font-size:12px;margin-top:3px" }, "sandbox"))),
     h("div", { class: "rail-section" },
-      h("div", { class: "rail-label" }, "overview"),
-      NAV.map(([id, label]) => available(id)
-        ? h("a", { class: "rail-row", href: `#/${id}`, "aria-current": id === current ? "page" : null }, icon(id), h("span", {}, label))
-        : h("button", { class: "rail-row", disabled: true, title: "Connect a sandbox server to enable this section" }, icon(id), h("span", {}, label)))),
+      h("div", { class: "rail-label" }, "Workspace"),
+      NAV.filter(([id]) => id !== "docs").map(navItem)),
+    h("div", { class: "rail-section" },
+      h("div", { class: "rail-label" }, "Resources"),
+      NAV.filter(([id]) => id === "docs").map(navItem)),
     state.me && h("div", { class: "rail-foot" },
       h("button", { class: "rail-row", onclick: logout }, icon("signout"), h("span", {}, "Sign out")),
-      h("a", { class: "rail-row help", href: "https://vetoprotocol.live", target: "_blank", rel: "noopener noreferrer" }, icon("help"), h("span", {}, "Get Help")),
+      h("a", { class: "rail-row help", href: "https://github.com/usamar98/qipher-updated#readme", target: "_blank", rel: "noopener noreferrer" }, icon("help"), h("span", {}, "Get Help")),
       h("div", { class: "rail-user" },
         h("span", { class: "avatar", style: "width:26px;height:26px", "aria-hidden": "true" }, initials(state.me)),
         h("div", { style: "min-width:0;flex:1" },
           h("div", { class: "truncate", style: "font-size:12px;line-height:1.2", title: state.me.email || state.me.wallet_address }, displayName(state.me)),
           h("div", { class: "truncate faint", style: "font-size:10px;line-height:1.2" }, state.me.email ? "signed in" : "signed in · wallet")))));
 
-  root.replaceChildren(topbar(), h("div", { class: "shell" }, rail, main));
+  root.replaceChildren(topbar(current), h("div", { class: "shell" }, rail, main));
   try {
     await PAGES[current](main);
   } catch (err) {
@@ -245,12 +253,7 @@ async function logout() {
 
 // ---------------------------------------------------------------- sign in
 
-/**
- * Sign in or sign up with MetaMask (Sign-In with Ethereum), as on the
- * VetoProtocol dashboard. The warning is a step, not small print: it appears
- * before the wallet is ever asked to connect. The message is the server's;
- * this only asks for it and signs it.
- */
+// Always show the recovery warning before requesting a wallet connection.
 function walletSection(inviteInput, onNeedsInvite, startNotice) {
   const box = h("div", { class: "wallet" });
   const error = h("div");
@@ -258,7 +261,7 @@ function walletSection(inviteInput, onNeedsInvite, startNotice) {
 
   const run = async (button) => {
     error.replaceChildren();
-    const provider = window.ethereum;
+    const provider = window.ethereum?.providers?.find(p => p.isMetaMask) || window.ethereum;
     if (!provider) {
       error.replaceChildren(notice("error", "No wallet found in this browser. Install MetaMask, then try again."));
       return;
@@ -292,13 +295,13 @@ function walletSection(inviteInput, onNeedsInvite, startNotice) {
   };
 
   const showButton = () => box.replaceChildren(
-    h("button", { type: "button", class: "auth-submit", onclick: showWarning }, "Continue with MetaMask"),
+    h("button", { type: "button", class: "solid auth-submit", onclick: showWarning }, icon("wallet"), "Continue with MetaMask"),
     error);
   const showWarning = () => {
     const go = h("button", { type: "button", class: "solid", onclick: () => run(go) }, "I understand — continue");
     box.replaceChildren(h("div", { class: "wallet-warning", role: "alertdialog", "aria-label": "Before you use a wallet" },
-      h("strong", {}, "A wallet-only account can’t be recovered."),
-      h("p", { class: "dim" }, "Lose the key and you lose the account, its API keys and its sandboxes. Nobody can reset it, because nobody can vouch that you are the same person."),
+      h("strong", {}, "Keep access to your wallet."),
+      h("p", { class: "dim" }, "If you lose access to this wallet, you can’t recover your Qipher account, API keys or sandboxes."),
       h("div", { class: "row" }, go, h("button", { type: "button", onclick: showButton }, "Cancel")),
       error));
   };
@@ -307,62 +310,22 @@ function walletSection(inviteInput, onNeedsInvite, startNotice) {
 }
 
 function AuthPage() {
-  let mode = "login";
-  let walletNotice = "";
-  const box = h("div", { class: "auth-box" });
-  const draw = () => {
-    const err = h("div");
-    const email = h("input", { type: "email", required: true, autocomplete: "email", placeholder: "you@company.com" });
-    const password = h("input", {
-      type: "password", required: true, minlength: 8,
-      autocomplete: mode === "login" ? "current-password" : "new-password",
-      placeholder: mode === "login" ? "Your password" : "At least 8 characters",
-    });
-    const invite = h("input", { type: "text", placeholder: "Code from your invitation" });
-    const submit = h("button", { class: "solid auth-submit", type: "submit" }, mode === "login" ? "Sign in" : "Create account");
-    const form = h("form", {
-      onsubmit: async (e) => {
-        e.preventDefault();
-        submit.disabled = true;
-        err.replaceChildren();
-        try {
-          const body = { email: email.value, password: password.value };
-          if (mode === "signup") body.invite_code = invite.value;
-          state.me = await api("POST", mode === "login" ? "/auth/login" : "/auth/signup", body);
-          if (!location.hash) location.hash = "#/overview";
-          render();
-        } catch (e2) {
-          err.replaceChildren(notice("error", e2.message));
-          submit.disabled = false;
-        }
-      },
-    },
-      err,
-      h("div", { class: "field" }, h("label", { class: "field-label" }, "Email"), email),
-      h("div", { class: "field" }, h("label", { class: "field-label" }, "Password"), password),
-      mode === "signup" && state.config?.signup_requires_code
-        ? h("div", { class: "field" }, h("label", { class: "field-label" }, "Invite code"), invite) : null,
-      submit);
-    const tab = (m, label) => h("button", { type: "button", class: mode === m ? "active" : "", onclick: () => { mode = m; walletNotice = ""; draw(); } }, label);
-    box.replaceChildren(
-      h("div", { class: "auth-brand" }, mark(28), h("span", {}, "veto")),
-      h("h1", { class: "headline" }, mode === "login" ? "Sign in to Sandbox" : "Create your account"),
-      h("p", { class: "lede" }, "Secure cloud sandboxes for AI agents.", h("br"), "Run code, commands and apps in isolation."),
-      h("div", { class: "auth-tabs" }, tab("login", "Sign in"), tab("signup", "Sign up")),
-      form,
-      h("div", { class: "auth-or", "aria-hidden": "true" }, "or"),
-      walletSection(mode === "signup" ? invite : null, () => {
-        mode = "signup";
-        walletNotice = "This wallet is new here. Enter your invite code above, then continue with MetaMask again.";
-        draw();
-      }, walletNotice),
-      h("p", { class: "auth-foot" },
-        state.config?.signup_requires_code ? ["Access is by invitation during the preview.", h("br")] : null,
-        "Every sandbox is isolated and destroyed when it ends."));
-    email.focus();
+  const invite = h("input", { id: "invite-code", type: "text", autocomplete: "off", placeholder: "Enter your invite code" });
+  const fields = h("div");
+  const account = h("div");
+  const requestInvite = () => {
+    fields.replaceChildren(h("div", { class: "field" },
+      h("label", { class: "field-label", for: "invite-code" }, "Invite code"), invite));
+    account.replaceChildren(walletSection(invite, requestInvite, "This wallet needs a valid invite code to create an account."));
+    invite.focus();
   };
-  draw();
-  return h("main", { id: "main", class: "auth-ground" }, box, h("div", { class: "auth-tag", "aria-hidden": "true" }, "veto protocol · sandbox preview"));
+  account.append(walletSection(null, requestInvite));
+  return h("main", { id: "main", class: "auth-ground" },
+    h("section", { class: "auth-box" }, mark(),
+      h("h1", { class: "headline" }, "Sign in to Qipher"),
+      h("p", { class: "lede" }, "Connect your wallet to access your sandbox workspace."),
+      fields, account,
+      h("p", { class: "auth-foot" }, icon("lock"), "Signing is free and sends no transaction.")));
 }
 
 // ---------------------------------------------------------------- overview
@@ -370,14 +333,15 @@ function AuthPage() {
 async function Overview(main) {
   if (disconnected) {
     main.append(
-      pageHead("overview", BRAND, "Run Python, shell commands and web apps in isolated Linux sandboxes.",
-        h("button", { class: "solid", disabled: true, "aria-describedby": "server-status" }, "Sign in")),
-      panel("Server connection", "Offline", padded(
-        h("p", { id: "server-status", class: "dim" }, "Sign-in, the playground and API keys are disabled until a sandbox server is connected."),
-        h("div", { class: "row" },
-          h("a", { class: "btn solid", href: "https://github.com/usamar98/qipher-updated#vercel-dashboard" }, "Server setup ↗"),
-          h("button", { onclick: go("docs") }, "Read the docs →")))),
-      panel("Quickstart", "Python SDK", padded(
+      h("section", { class: "connect-hero" },
+        h("div", { class: "hero-copy" },
+          h("div", { class: "eyebrow" }, icon("sandboxes"), "Sandbox setup"),
+          h("h1", { class: "headline" }, "Connect your sandbox server"),
+          h("p", { class: "dim" }, "Once your server is online, sign in with MetaMask to run code in isolated Linux environments and manage API keys."),
+          h("div", { class: "row" },
+            h("a", { class: "btn solid", href: "https://github.com/usamar98/qipher-updated#vercel-dashboard" }, "Server setup", icon("external")),
+            h("button", { onclick: go("docs") }, "Read the docs", icon("arrow"))))),
+      panel([icon("code"), "Quickstart"], "Python SDK", padded(
         h("p", { class: "dim" }, "Once connected, replace the example URL and API key with your own."),
         quickstartSnippet())));
     return;
@@ -393,7 +357,7 @@ async function Overview(main) {
       tile(usage.sandboxes, "sandboxes · 30 days"),
       tile(usage.sandbox_minutes.toFixed(1), "sandbox minutes · 30 days"),
       tile(state.config.runtime, "isolation runtime")),
-    panel("QUICKSTART", "PYTHON SDK",
+    panel([icon("code"), "Quickstart"], "Python SDK",
       padded(
         h("p", { class: "dim" }, "Create an API key, install the SDK, then start sandboxes from your own code or AI agent."),
         quickstartSnippet(),
@@ -404,16 +368,38 @@ async function Overview(main) {
 }
 
 function quickstartSnippet() {
-  return h("pre", { class: "snippet" },
-    h("span", { class: "c" }, "# 1. Install the SDK\n"),
-    "pip install vetoprotocol-sandbox\n\n",
-    h("span", { class: "c" }, "# 2. Configure\n"),
-    `export SANDBOX_API_URL=${disconnected ? "https://sandbox.example.com" : location.origin}\n`,
-    "export SANDBOX_API_KEY=sk_...\n\n",
-    h("span", { class: "c" }, "# 3. Run code in a sandbox\n"),
-    "from vetoprotocol_sandbox import Sandbox\n\n",
-    "with Sandbox.create() as sbx:\n",
-    '    print(sbx.run_code("1 + 1").text)   # 2');
+  const step = (n, title, ...parts) => {
+    const code = h("code", {}, parts);
+    const button = h("button", { type: "button", class: "copy-step", "aria-label": "Copy " + title, title: "Copy code",
+      onclick: async () => {
+        try {
+          await navigator.clipboard.writeText(code.textContent);
+          button.replaceChildren(icon("check"));
+          button.setAttribute("aria-label", "Copied");
+        } catch {
+          button.replaceChildren("Select and copy");
+        }
+        setTimeout(() => {
+          button.replaceChildren(icon("copy"));
+          button.setAttribute("aria-label", "Copy " + title);
+        }, 1800);
+      },
+    }, icon("copy"));
+    return h("div", { class: "step" },
+      h("div", { class: "step-title" }, h("span", {}, n), title),
+      h("div", { class: "code-block" }, h("pre", { class: "snippet" }, code), button));
+  };
+  const kw = (word) => h("span", { class: "keyword" }, word);
+  const value = (text) => h("span", { class: "literal" }, text);
+  return h("div", { class: "steps" },
+    step("1", "Install the SDK", kw("pip"), " install vetoprotocol-sandbox"),
+    step("2", "Set credentials",
+      kw("export"), " SANDBOX_API_URL=", value(disconnected ? "https://sandbox.example.com" : location.origin), "\n",
+      kw("export"), " SANDBOX_API_KEY=", value("sk_...")),
+    step("3", "Run Python",
+      kw("from"), " vetoprotocol_sandbox ", kw("import"), " Sandbox\n\n",
+      kw("with"), " Sandbox.create() ", kw("as"), " sbx:\n",
+      "    print(sbx.run_code(", value('"1 + 1"'), ").text)   ", h("span", { class: "c" }, "# 2")));
 }
 
 const END_TONE = { timeout: "challenge", "init failed": "deny" };
@@ -553,7 +539,7 @@ sbx.run_code("for i in range(3): print(i)", on_stdout=print)   # stream output`)
     section("RUN COMMANDS", "SHELL", null,
       `r = sbx.commands.run("pip install requests && python3 -V", timeout=120, on_stdout=print)
 r.exit_code, r.stdout, r.stderr`),
-    section("BACKGROUND COMMANDS", "SERVERS · LONG JOBS", "Returns at once; the command keeps running until it exits, is killed or the sandbox ends. Needs vetoprotocol-sandbox 0.3.0 or later.",
+    section("BACKGROUND COMMANDS", "SERVERS · LONG JOBS", "Returns at once; the command keeps running until it exits, is killed or the sandbox ends. Requires SDK 0.3.0 or later.",
       `h = sbx.commands.run("python3 train.py", background=True, timeout=None)
 h.output().stdout            # output so far
 h.send_stdin("yes\\n")
@@ -561,7 +547,7 @@ r = h.wait(on_stdout=print)  # stream until it exits
 sbx.commands.list()          # [ProcessInfo(pid, cmd, started_at, exited, exit_code, error)]
 sbx.commands.connect(pid)    # from another program
 h.kill()`),
-    section("TERMINAL", "PTY", "An interactive terminal: full-screen programs, Ctrl+C and resizing. Output arrives as raw bytes. Needs vetoprotocol-sandbox 0.2.0 or later.",
+    section("TERMINAL", "PTY", "An interactive terminal: full-screen programs, Ctrl+C and resizing. Output arrives as raw bytes. Requires SDK 0.2.0 or later.",
       `term = sbx.pty.create(cols=120, rows=40, on_data=sys.stdout.buffer.write)
 term.send_stdin("top\\n")
 term.send_stdin("q")         # b"\\x03" is Ctrl+C
@@ -716,11 +702,11 @@ function appendOutput(out, ev) {
 // The doctype matters: without it the frame is in quirks mode, where tables
 // do not inherit the text colour and come out black on black.
 const RESULT_CSS = `<!doctype html><style>
-  body { margin: 0; background: #0c0c0c; color: #ededed; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
-  table { border-collapse: collapse; font-variant-numeric: tabular-nums; border: 0; color: #ededed; font: inherit; }
-  th, td { padding: 6px 14px; border: 0; border-bottom: 1px solid #1e1e1e; text-align: right; }
-  thead th { color: #9a9a9a; font-weight: 400; letter-spacing: .08em; border-bottom: 1px solid #2c2c2c; }
-  tbody th { color: #6f6f6f; font-weight: 400; }
+  body { margin: 0; background: #12101e; color: #f2effc; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  table { border-collapse: collapse; font-variant-numeric: tabular-nums; border: 0; color: #f2effc; font: inherit; }
+  th, td { padding: 6px 14px; border: 0; border-bottom: 1px solid #262137; text-align: right; }
+  thead th { color: #b3acca; font-weight: 400; letter-spacing: .08em; border-bottom: 1px solid #38304d; }
+  tbody th { color: #9189aa; font-weight: 400; }
 </style>`;
 
 function renderResult(ev) {
@@ -904,7 +890,7 @@ function TerminalPane() {
         fontFamily: '"JetBrains Mono", ui-monospace, Menlo, monospace',
         fontSize: 13,
         scrollback: 5000,
-        theme: { background: "#0f0f0f", foreground: "#ededed", cursor: "#ededed", selectionBackground: "#3a3a3a" },
+        theme: { background: "#0d0a17", foreground: "#f2effc", cursor: "#b78bff", selectionBackground: "#51377d" },
       });
       fit = new window.FitAddon.FitAddon();
       term.loadAddon(fit);

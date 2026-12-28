@@ -1,16 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <!--
-    The wireframe V from components/mark.tsx, made to survive 16 pixels.
-
-    Two differences from the mark on screen, both forced by the size: the stroke
-    is 1.8 rather than 1.1, because a hairline disappears in a browser tab, and
-    the faint inner stroke is gone, because at this scale it reads as mud rather
-    than as depth.
-
-    The ground is drawn rather than left transparent. The product is dark-only
-    and a transparent glyph in #ededed vanishes against a light tab strip.
-  -->
-  <rect width="24" height="24" rx="5" fill="#0a0a0a"/>
-  <path d="M4 5.5h4.4l3.6 11.4 3.6-11.4H20l-5.8 13.8H9.8L4 5.5z"
-        fill="none" stroke="#ededed" stroke-width="1.8" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <title>Qipher</title>
+  <defs>
+    <linearGradient id="violet" x2=".18" y2="1">
+      <stop stop-color="#aa77ff"/><stop offset="1" stop-color="#6d29f4"/>
+    </linearGradient>
+  </defs>
+  <rect width="40" height="40" rx="9" fill="#090711"/>
+  <path fill="url(#violet)" fill-rule="evenodd" d="M14 4h12a10 10 0 0 1 10 10v12a10 10 0 0 1-10 10H14A10 10 0 0 1 4 26V14A10 10 0 0 1 14 4Zm2.4 7.2a5 5 0 0 0-5 5v7.6a5 5 0 0 0 5 5h7.4a5 5 0 0 0 5-5v-7.6a5 5 0 0 0-5-5Z"/>
+  <path fill="#c39bff" d="M23 25h5.8l5.9 5.9v4a1.1 1.1 0 0 1-1.1 1.1Z"/>
 </svg>

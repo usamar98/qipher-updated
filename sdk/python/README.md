@@ -1,4 +1,4 @@
-# VetoProtocol Sandbox — Python SDK
+# Qipher Python SDK
 
 Secure cloud sandboxes for AI agents. Start an isolated Linux sandbox in well under a second, then run Python and shell commands in it, work with its files, and open public URLs for apps running inside it. Each sandbox is destroyed when you kill it or its time runs out.
 
@@ -10,10 +10,11 @@ No dependencies — standard library only. Python 3.9+.
 
 ## Quickstart
 
-1. Sign in at [sandbox.vetoprotocol.live](https://sandbox.vetoprotocol.live) and create an API key.
+1. Sign in to your connected Qipher dashboard with MetaMask and create an API key.
 2. Set it in your environment:
 
    ```bash
+   export SANDBOX_API_URL=https://sandbox.example.com
    export SANDBOX_API_KEY=sk_...
    ```
 

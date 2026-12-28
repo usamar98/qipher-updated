@@ -1,9 +1,6 @@
 // Package wallet implements Sign-In with Ethereum (EIP-4361) for MetaMask and
 // other injected wallets: the server composes the message, the wallet signs it
 // with personal_sign (EIP-191), and the server recovers the signer.
-//
-// The message format matches the VetoProtocol dashboard's, so a person sees
-// the same wording in their wallet across VetoProtocol products.
 package wallet
 
 import (
@@ -31,7 +28,7 @@ func Message(domain, address, nonce string, issuedAt time.Time) string {
 		domain + " wants you to sign in with your Ethereum account:",
 		address,
 		"",
-		"Sign in to VetoProtocol Sandbox. Signing proves you control this wallet; it costs nothing and sends no transaction.",
+		"Sign in to Qipher. Signing proves you control this wallet. It costs nothing and sends no transaction.",
 		"",
 		"URI: https://" + domain,
 		"Version: 1",

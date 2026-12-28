@@ -1,6 +1,6 @@
-# VetoProtocol Sandbox
+# Qipher
 
-Secure, instant cloud sandboxes for AI agents, part of the VetoProtocol product family (same brand as [app.vetoprotocol.live](https://app.vetoprotocol.live)) and similar to [e2b.dev](https://e2b.dev). Agents start an isolated Linux sandbox through an API, run commands and Python code in it, read and write files, and open preview URLs for apps running inside it. Each sandbox is destroyed when it is killed or its timeout ends.
+Qipher gives AI agents isolated Linux sandboxes. Through the dashboard or API, you can run commands and Python code, work with files, and preview web apps. Each sandbox is destroyed when it is killed or its timeout ends. The Python SDK keeps its published package and import names.
 
 ```python
 from vetoprotocol_sandbox import Sandbox
@@ -15,8 +15,9 @@ with Sandbox.create("code-interpreter", timeout=300) as sbx:   # ready in ~50 ms
 
 ## Web app
 
-sandboxd serves the web app at `https://<domain>/`, styled like the VetoProtocol dashboard (dark theme, Inter + JetBrains Mono, bundled locally):
-- **Accounts:** sign up with email and password, or with **MetaMask** (Sign-In with Ethereum, the same flow and message format as the VetoProtocol dashboard). Sign-up is open. To make it invite-only, set `SANDBOXD_SIGNUP_CODE`; new accounts of either kind then need that code. Wallet-only accounts cannot be recovered, and the sign-in screen warns about this before the wallet connects.
+`sandboxd` serves the Qipher dashboard at `https://<domain>/`. The logo and fonts are bundled locally.
+
+- **Accounts** use MetaMask (Sign-In with Ethereum) in the dashboard. Email and password forms are temporarily hidden. The existing credential endpoints and sessions remain available. Set `SANDBOXD_SIGNUP_CODE` to require an invitation for new accounts. Qipher warns about account recovery before connecting a wallet.
 - **Overview:** running sandboxes, usage for the last 30 days, and a quickstart.
 - **Playground:** start a sandbox in the browser and use it through four tabs:
   - **Python:** live output, charts and tables.

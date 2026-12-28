@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Security checks against a live VetoProtocol Sandbox server: network
+"""Security checks against a live Qipher server: network
 isolation, sandbox-to-sandbox and host isolation, memory/disk/CPU/process
 limits, lifetime and auth. Needs an admin API key and both sandbox slots free;
 it runs a capped fork bomb, so run it when nobody else is using the server.

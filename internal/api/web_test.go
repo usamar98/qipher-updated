@@ -228,7 +228,8 @@ func TestWalletSignupAndLogin(t *testing.T) {
 
 	// The message names this host and the address, and is the server's own.
 	_, body := b.do("POST", "/auth/wallet/nonce", `{"address":"`+addr+`"}`)
-	if !strings.Contains(body, "wants you to sign in with your Ethereum account") || !strings.Contains(body, addr) {
+	if !strings.Contains(body, "wants you to sign in with your Ethereum account") ||
+		!strings.Contains(body, addr) || !strings.Contains(body, "Sign in to Qipher.") {
 		t.Errorf("challenge = %s", body)
 	}
 
@@ -296,8 +297,19 @@ func TestWebAppServed(t *testing.T) {
 	}
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if !strings.Contains(string(body), "/static/app.js") || !strings.Contains(resp.Header.Get("Content-Security-Policy"), "script-src 'self'") {
+	if !strings.Contains(string(body), "<title>Qipher</title>") || !strings.Contains(string(body), "/static/app.js") ||
+		!strings.Contains(resp.Header.Get("Content-Security-Policy"), "script-src 'self'") {
 		t.Errorf("index: %d csp=%q", resp.StatusCode, resp.Header.Get("Content-Security-Policy"))
+	}
+	for path, mime := range map[string]string{"/static/qipher.png": "image/png", "/static/favicon.svg": "image/svg+xml"} {
+		asset, err := http.Get(ts.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		asset.Body.Close()
+		if asset.StatusCode != http.StatusOK || !strings.HasPrefix(asset.Header.Get("Content-Type"), mime) {
+			t.Errorf("%s: %d %s", path, asset.StatusCode, asset.Header.Get("Content-Type"))
+		}
 	}
 	resp, _ = http.Get(ts.URL + "/static/app.js")
 	resp.Body.Close()
