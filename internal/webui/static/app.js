@@ -394,7 +394,7 @@ function quickstartSnippet() {
   return h("div", { class: "steps" },
     step("1", "Install the SDK", kw("pip"), " install vetoprotocol-sandbox"),
     step("2", "Set credentials",
-      kw("export"), " SANDBOX_API_URL=", value(disconnected ? "https://sandbox.example.com" : location.origin), "\n",
+      kw("export"), " SANDBOX_API_URL=", value(disconnected ? "https://sandbox.example.com" : document.documentElement.dataset.apiOrigin || location.origin), "\n",
       kw("export"), " SANDBOX_API_KEY=", value("sk_...")),
     step("3", "Run Python",
       kw("from"), " vetoprotocol_sandbox ", kw("import"), " Sandbox\n\n",

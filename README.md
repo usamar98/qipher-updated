@@ -95,9 +95,13 @@ make e2e         # local sandboxd + Python SDK end-to-end tests
 
 Use the repository root as the Vercel **Root Directory** (leave the field empty) and select **Other** as the Framework Preset. Keep the build, install and output overrides off. The root `vercel.json` runs `node scripts/build-vercel.mjs`, which publishes the dashboard using Vercel's Build Output API. The `sdk/python` directory contains a client library.
 
-Without a backend, the dashboard offers Overview and Docs with sign-in disabled. To enable sign-in and the playground, deploy `sandboxd` on Linux as described below, then check `/health` and `/api/config` on its HTTPS origin. Set **SANDBOX_API_URL** in the Vercel project to that origin, for example `https://sandbox.example.com`, and redeploy. Use only a server you trust to handle passwords, session cookies and API requests. Leave API keys out of the build.
+Qipher's [production dashboard](https://python-two-xi.vercel.app/) uses the [Hostinger API and dashboard](https://srv2315679.hstgr.cloud/). Use the Hostinger URL for the Python SDK so that preview URLs resolve. The default connection only applies to the production build on this exact Vercel project domain. An explicit **SANDBOX_API_URL** overrides the default. Set it to an empty string and redeploy to disconnect the dashboard before retiring the VPS.
 
-Vercel forwards API requests to that server. The Linux host runs gVisor or Firecracker, stores SQLite data and serves wildcard preview URLs. For wallet sign-in, open the dashboard on the server's own domain so that the signed domain matches the browser.
+Previews and other projects default to Overview and Docs with sign-in disabled. To connect a different backend, deploy `sandboxd` on Linux as described below, then check `/health` and `/api/config` on its HTTPS origin. Set **SANDBOX_API_URL** in Vercel to that origin and redeploy. Use only a server you trust to handle session cookies and API requests. Leave API keys out of the build.
+
+Vercel forwards API requests to the Linux host, which runs the sandboxes, stores SQLite data and serves wildcard previews. For wallet sign-in, the domain in the message must match the browser. Qipher's VPS imports [the production Caddy rules](deploy/qipher-hostinger.caddy) from `/etc/caddy/sandboxd-qipher.caddy`. They allow the exact Vercel origin for wallet challenges and block public email login and signup. On a new host, use its own dashboard or adapt these rules to the domains you control. Validate the Caddy configuration before reloading it.
+
+Deploying to Vercel updates the frontend. For changes to the Go service or its embedded dashboard, roll out a new Linux release to the VPS separately.
 
 ## Deploying to a VPS (Hostinger or any Ubuntu 24.04 / Debian 12+ server)
 

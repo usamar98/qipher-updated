@@ -45,7 +45,7 @@ curl -fsSL "$url/gvisor.tar.bz2.sha512" -o "$tmp/gvisor.tar.bz2.sha512"
 mkdir -p "$tmp/pkg" && tar -xjf "$tmp/gvisor.tar.bz2" -C "$tmp/pkg"
 rm -rf /usr/local/lib/gvisor && mv "$tmp/pkg" /usr/local/lib/gvisor
 ln -sf /usr/local/lib/gvisor/runsc /usr/local/bin/runsc
-runsc --version | head -1
+runsc --version
 
 step "Installing sandboxd and envd"
 systemctl stop sandboxd 2>/dev/null || true

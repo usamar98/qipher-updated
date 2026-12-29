@@ -17,6 +17,9 @@ https:// {
 	@internal path /internal/*
 	respond @internal 404
 
+	# Keep optional host-specific rules across sandboxd upgrades.
+	import /etc/caddy/sandboxd-*.caddy
+
 	reverse_proxy 127.0.0.1:8080 {
 		# Stream command and code output as it is produced.
 		flush_interval -1

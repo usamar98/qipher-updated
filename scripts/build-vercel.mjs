@@ -3,7 +3,12 @@ import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 
 const source = "internal/webui/static";
 const output = ".vercel/output";
-const origin = process.env.SANDBOX_API_URL?.trim();
+// Only Qipher's production dashboard gets the Hostinger backend by default.
+// Forks and preview deployments must opt in to a trusted API explicitly.
+const qipherProduction = process.env.VERCEL_ENV === "production" &&
+  process.env.VERCEL_PROJECT_PRODUCTION_URL === "python-two-xi.vercel.app";
+const origin = process.env.SANDBOX_API_URL?.trim() ??
+  (qipherProduction ? "https://srv2315679.hstgr.cloud" : "");
 const routes = [
   {
     src: "^/.*$",
@@ -25,6 +30,8 @@ if (origin) {
       [process.env.VERCEL_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL, process.env.VERCEL_BRANCH_URL].includes(api.host)) {
     throw new Error("SANDBOX_API_URL must be the HTTPS origin of a separate sandboxd server.");
   }
+  // The SDK builds preview URLs from its API origin, which owns the wildcard DNS.
+  html = html.replace("<html ", `<html data-api-origin="${api.origin}" `);
   // Keep the browser on its own origin for session cookies and streamed responses.
   // Never proxy the server's internal Caddy endpoints or arbitrary paths.
   routes.push({
