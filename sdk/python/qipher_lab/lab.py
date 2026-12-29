@@ -11,6 +11,8 @@ import threading
 import urllib.error
 import urllib.parse
 import urllib.request
+import weakref
+from contextlib import closing
 from dataclasses import dataclass, field
 from typing import Callable, Iterator, Optional, Union
 
@@ -100,13 +102,18 @@ class _Response:
         return iter(self._resp)
 
     def close(self) -> None:
-        if not self._resp.isclosed():  # not read to the end
-            left = self._resp.length
-            if left is not None and left <= 64 * 1024:
-                self._resp.read()  # e.g. an empty 204: cheaper to finish than to reconnect
-            else:
-                self._conn.close()
-        self._resp.close()
+        try:
+            if not self._resp.isclosed():  # not read to the end
+                left = self._resp.length
+                if left is not None and left <= 64 * 1024:
+                    self._resp.read()  # e.g. an empty 204: cheaper to finish than to reconnect
+                else:
+                    self._conn.close()
+        except BaseException:
+            self._conn.close()
+            raise
+        finally:
+            self._resp.close()
 
     def __enter__(self) -> "_Response":
         return self
@@ -118,6 +125,31 @@ class _Response:
 # Errors that mean a reused connection had already been closed by the server
 # (or a proxy) before it read the request, so sending again is safe.
 _STALE = (http.client.RemoteDisconnected, BrokenPipeError, ConnectionResetError, ConnectionAbortedError)
+
+
+def _shutdown_socket(sock) -> None:
+    if sock is not None:
+        try:
+            sock.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass  # Already disconnected.
+
+
+class _CachedConnection:
+    """Own one thread's connection, including when an application thread exits."""
+
+    def __init__(self, conn: http.client.HTTPConnection):
+        self.conn = conn
+        # The callback holds only the connection, never the owner or the Lab.
+        self.close = weakref.finalize(self, self._release, conn, threading.get_ident())
+
+    @staticmethod
+    def _release(conn: http.client.HTTPConnection, owner: int) -> None:
+        if threading.get_ident() != owner:
+            # At interpreter exit a daemon may still hold the response's read
+            # lock. Wake it before HTTPConnection.close() closes the buffer.
+            _shutdown_socket(conn.sock)
+        conn.close()
 
 
 class _Client:
@@ -134,14 +166,19 @@ class _Client:
         proxies = urllib.request.getproxies()
         self._use_urllib = bool(proxies.get(url.scheme)) and not urllib.request.proxy_bypass(url.hostname or "")
 
+    def close(self) -> None:
+        """Release only the calling thread's connection. Other streams stay open."""
+        cached = getattr(self._local, "cached", None)
+        if cached is not None:
+            del self._local.cached
+            cached.close()
+
     def _connection(self, timeout: Optional[float]) -> http.client.HTTPConnection:
-        conn = getattr(self._local, "conn", None)
-        if conn is None:
-            if self._https:
-                conn = http.client.HTTPSConnection(self._host, self._port, timeout=timeout)
-            else:
-                conn = http.client.HTTPConnection(self._host, self._port, timeout=timeout)
-            self._local.conn = conn
+        cached = getattr(self._local, "cached", None)
+        if cached is None:
+            connection = http.client.HTTPSConnection if self._https else http.client.HTTPConnection
+            cached = self._local.cached = _CachedConnection(connection(self._host, self._port, timeout=timeout))
+        conn = cached.conn
         conn.timeout = timeout
         if conn.sock is not None:
             conn.sock.settimeout(timeout)
@@ -173,7 +210,8 @@ class _Client:
                 conn.close()
                 raise
         if resp.status >= 400:
-            payload = resp.read()
+            with resp:
+                payload = resp.read()
             raise LabError(resp.status, _error_message(payload, resp.reason))
         return _Response(resp, conn)
 
@@ -182,7 +220,8 @@ class _Client:
         try:
             return urllib.request.urlopen(req, timeout=timeout)
         except urllib.error.HTTPError as e:
-            raise LabError(e.code, _error_message(e.read(), e.reason)) from None
+            with e:
+                raise LabError(e.code, _error_message(e.read(), e.reason)) from None
 
     def json(self, method: str, path: str, body=None, timeout: float = 60):
         with self.request(method, path, body, timeout=timeout) as resp:
@@ -342,7 +381,7 @@ class WatchHandle:
     def _read(self, client: "_Client", url: str) -> None:
         try:
             # No read timeout: keepalive events arrive every 30 s.
-            with client.request("GET", url, timeout=None) as resp:
+            with closing(client), client.request("GET", url, timeout=None) as resp:
                 self._resp = resp
                 for line in resp:
                     if not line.strip():
@@ -359,6 +398,7 @@ class WatchHandle:
             if not self._stopped:
                 self._error = e
         finally:
+            self._resp = None
             self._ready.set()
             self._done.set()
 
@@ -383,11 +423,7 @@ def _abort(resp) -> None:
         sock = resp._conn.sock
     elif resp is not None:  # urllib fallback
         sock = getattr(getattr(getattr(resp, "fp", None), "raw", None), "_sock", None)
-    if sock is not None:
-        try:
-            sock.shutdown(socket.SHUT_RDWR)
-        except OSError:
-            pass
+    _shutdown_socket(sock)
 
 
 class Files:
@@ -464,7 +500,8 @@ class PtyHandle:
     def _read(self) -> None:
         try:
             # No read timeout: an idle terminal can be silent for a long time.
-            with self._sbx._client.request("GET", self._path("/output"), timeout=None) as resp:
+            client = self._sbx._client
+            with closing(client), client.request("GET", self._path("/output"), timeout=None) as resp:
                 for line in resp:
                     if not line.strip():
                         continue
@@ -570,6 +607,15 @@ class Lab:
         return _Client(api_url, api_key)
 
     @classmethod
+    def _open(cls, client: _Client, method: str, path: str, **options) -> "Lab":
+        # A successful Lab takes ownership of the client and reuses its connection.
+        try:
+            return cls(client.json(method, path, **options), client)
+        except BaseException:
+            client.close()
+            raise
+
+    @classmethod
     def create(
         cls,
         template: Optional[str] = None,
@@ -583,16 +629,17 @@ class Lab:
         """Start a new Lab. timeout is its lifetime in seconds."""
         client = cls._make_client(api_key, api_url)
         body = {"template": template or "", "timeout": timeout, "metadata": metadata or {}, "env_vars": envs or {}}
-        return cls(client.json("POST", "/sandboxes", body, timeout=120), client)
+        return cls._open(client, "POST", "/sandboxes", body=body, timeout=120)
 
     @classmethod
     def connect(cls, lab_id: str, *, api_key: Optional[str] = None, api_url: Optional[str] = None) -> "Lab":
         client = cls._make_client(api_key, api_url)
-        return cls(client.json("GET", f"/sandboxes/{lab_id}"), client)
+        return cls._open(client, "GET", f"/sandboxes/{lab_id}")
 
     @classmethod
     def list(cls, *, api_key: Optional[str] = None, api_url: Optional[str] = None) -> list:
-        labs = cls._make_client(api_key, api_url).json("GET", "/sandboxes")
+        with closing(cls._make_client(api_key, api_url)) as client:
+            labs = client.json("GET", "/sandboxes")
         for lab in labs:
             lab["lab_id"] = lab.pop("sandbox_id")
         return labs
@@ -659,12 +706,18 @@ class Lab:
                 return False
             raise
 
+    def close(self) -> None:
+        """Close this thread's connection without stopping the Lab. Later calls reconnect."""
+        self._client.close()
+
     def kill(self) -> None:
         try:
             self._client.request("DELETE", f"/sandboxes/{self.lab_id}").close()
         except LabError as e:
             if e.status != 404:
                 raise
+        finally:
+            self.close()
 
     def __enter__(self) -> "Lab":
         return self

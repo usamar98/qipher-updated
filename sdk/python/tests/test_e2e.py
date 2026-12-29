@@ -9,6 +9,7 @@ import os
 import threading
 import time
 import unittest
+import urllib.error
 import urllib.request
 
 from qipher_lab import Lab, LabError
@@ -110,7 +111,9 @@ class EndToEnd(unittest.TestCase):
                 with urllib.request.urlopen(req, timeout=5) as resp:
                     self.assertIn(b"hello from the Lab", resp.read())
                     return
-            except Exception:
+            except Exception as exc:
+                if isinstance(exc, urllib.error.HTTPError):
+                    exc.close()  # The preview can return 502 while the server starts.
                 if time.monotonic() > deadline:
                     raise
                 time.sleep(0.2)
@@ -190,16 +193,17 @@ class EndToEnd(unittest.TestCase):
         if client._use_urllib:
             self.skipTest("a proxy is configured")
         self.sbx.run_code("1")
-        sock = client._local.conn.sock
+        sock = client._connection(60).sock
+        self.assertIsNotNone(sock)
         for i in range(50):
             self.assertEqual(self.sbx.run_code(f"{i} * 2").text, str(i * 2))
         self.sbx.files.write("tmp.txt", "x")
         self.sbx.files.remove("tmp.txt")  # an empty 204 reply keeps the connection too
-        self.assertIs(client._local.conn.sock, sock, "the connection was not reused")
+        self.assertIs(client._connection(60).sock, sock, "the connection was not reused")
 
         # A connection the server (or a proxy) has dropped is replaced.
         import socket
-        client._local.conn.sock.shutdown(socket.SHUT_RDWR)
+        sock.shutdown(socket.SHUT_RDWR)
         self.assertEqual(self.sbx.commands.run("echo again").stdout, "again\n")
 
         # A response abandoned half-way must not confuse the next request.
@@ -207,6 +211,14 @@ class EndToEnd(unittest.TestCase):
         with client.request("GET", self.sbx._envd("/files?path=big.txt")) as resp:
             resp.read(10)
         self.assertEqual(self.sbx.run_code("'ok'").text, "'ok'")
+
+        # Releasing an idle connection must leave the Lab and its kernel running.
+        self.sbx.run_code("connection_marker = 42")
+        sock = client._connection(60).sock
+        self.sbx.close()
+        self.sbx.close()
+        self.assertEqual(sock.fileno(), -1)
+        self.assertEqual(self.sbx.run_code("connection_marker").text, "42")
 
     def test_timeout_and_errors(self):
         self.sbx.set_timeout(90)

@@ -122,9 +122,12 @@ lab = Lab.create("code-interpreter", timeout=300, metadata={"user": "42"}, envs=
 lab.set_timeout(600)              # reset the remaining lifetime to 10 minutes
 lab.is_running()
 Lab.list()                          # your running Labs
+lab.close()                         # release the local connection and leave the Lab running
 lab = Lab.connect(lab.lab_id)       # reconnect by ID
 lab.kill()
 ```
+
+`lab.close()` releases the calling thread's HTTP connection. You can keep using the same Lab object and it will reconnect on demand. Terminal and file-watch threads keep their own connections until their streams end. Use `lab.kill()` or a `with Lab.create() as lab:` block to stop the Lab and release the connection.
 
 Templates: `code-interpreter` (Python with numpy, pandas, matplotlib, requests) and `base` (Python, git, curl).
 

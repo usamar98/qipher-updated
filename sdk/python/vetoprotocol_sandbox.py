@@ -1,5 +1,7 @@
 """Compatibility for scripts written against the original Python SDK."""
 
+from contextlib import closing
+
 from qipher_lab import *  # noqa: F403
 from qipher_lab import Lab, LabError as SandboxError
 
@@ -15,4 +17,5 @@ class Sandbox(Lab):
 
     @classmethod
     def list(cls, *, api_key=None, api_url=None):
-        return cls._make_client(api_key, api_url).json("GET", "/sandboxes")
+        with closing(cls._make_client(api_key, api_url)) as client:
+            return client.json("GET", "/sandboxes")
