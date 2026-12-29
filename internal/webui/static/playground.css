@@ -1,0 +1,342 @@
+/* Playground launch controls */
+.pg-setup,
+.pg-workspace {
+  container-type: inline-size;
+}
+.pg-launch {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto;
+  gap: 18px;
+  align-items: end;
+}
+.pg-field {
+  display: grid;
+  gap: 8px;
+  color: var(--text-dim);
+  font-size: 13px;
+  font-weight: 500;
+}
+.pg-select {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.pg-select svg {
+  position: absolute;
+  left: 14px;
+  color: var(--accent);
+  pointer-events: none;
+}
+.pg-select svg:last-child {
+  left: auto;
+  right: 12px;
+  color: var(--text-dim);
+}
+.pg-select select {
+  appearance: none;
+  height: 44px;
+  padding-inline: 42px 34px;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.pg-launch .pg-start {
+  min-height: 44px;
+  padding-inline: 24px;
+}
+.pg-start:disabled svg { animation: pg-spin .85s linear infinite; }
+@keyframes pg-spin { to { transform: rotate(360deg); } }
+.pg-resume {
+  border-top: 1px solid var(--border);
+  margin-top: 21px;
+  padding-top: 16px;
+  font-size: 13px;
+}
+.pg-resume button { font-family: var(--font-mono); }
+.pg-resume svg { color: var(--accent); }
+
+/* A miniature glass terminal above a fading field of dots. */
+.pg-workspace .pg-idle {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  text-align: center;
+  min-height: clamp(340px, 45vh, 510px);
+  padding: 46px 24px;
+  background: radial-gradient(ellipse 50% 78% at 50% 38%, #7343dd24, transparent 80%), var(--bg-panel);
+}
+.pg-idle::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(#b8a4ff3d .9px, transparent 1px) center / 19px 19px;
+  mask-image: radial-gradient(ellipse 65% 62% at 50% 34%, black, transparent 90%);
+}
+.pg-idle .headline { font-size: clamp(21px, 3cqw, 25px); letter-spacing: -.035em; }
+.pg-idle p {
+  max-width: 44ch;
+  text-wrap: balance;
+  color: var(--text-dim);
+  line-height: 1.65;
+  margin: 10px 0 0;
+}
+.pg-illustration {
+  width: 166px;
+  height: 116px;
+  margin-bottom: 29px;
+  position: relative;
+  perspective: 520px;
+  filter: drop-shadow(0 22px 20px #07021682);
+}
+.pg-illustration::before,
+.pg-illustration::after,
+.pg-screen {
+  position: absolute;
+  inset: 14px 23px 14px 19px;
+  border-radius: 15px;
+  border: 1px solid #a97aff85;
+  box-shadow: inset 0 1px 0 #e9dfff50;
+}
+.pg-illustration::before,
+.pg-illustration::after {
+  content: "";
+  background: linear-gradient(140deg, #8f74ff49, #4e269480 55%, #221141);
+}
+.pg-illustration::before { transform: translate(12px, -8px) rotate(14deg); opacity: .5; }
+.pg-illustration::after { transform: translate(7px, -3px) rotate(4deg); }
+.pg-screen {
+  z-index: 1;
+  display: grid;
+  align-items: center;
+  justify-content: start;
+  padding: 20px 15px 0;
+  color: #f3eeff;
+  background: linear-gradient(133deg, #6042a9, #251741 63%, #170e2b);
+  border-color: #d4c2ff9e;
+  transform: translate(-6px, 5px) rotateY(-13deg) rotateZ(-9deg);
+  box-shadow: 0 3px 0 #584181, 0 6px 0 #201237, 0 12px 18px #09051c5c,
+    inset 0 0 14px #ac86ff4a, inset 0 1px 1px #ffffff85;
+}
+.pg-screen::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 23px;
+  border-bottom: 1px solid #c7adff49;
+  border-radius: 14px 14px 0 0;
+  background: linear-gradient(105deg, #dacdff42, #ad79ff08);
+}
+.pg-screen::after {
+  content: "";
+  position: absolute;
+  left: 13px;
+  top: 10px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #f3ecff;
+  box-shadow: 10px 0 #d6baff, 20px 0 #b992ff;
+}
+.pg-screen svg {
+  width: 41px;
+  height: 41px;
+  stroke-width: 2.2;
+  filter: drop-shadow(0 0 6px #c199ffb0);
+}
+.pg-cube {
+  position: absolute;
+  right: 9px;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  z-index: 2;
+  transform: rotate(10deg);
+  color: #fff;
+  background: linear-gradient(138deg, #cbaaff, #8856f6 48%, #6128cb);
+  border: 1px solid #d3bdffe6;
+  border-radius: 15px;
+  box-shadow: inset 0 2px 3px #ffffff4a, 0 3px 0 #5931bf, 0 9px 14px #130533a6, 0 0 30px #8554ff75;
+}
+.pg-cube svg { width: 31px; height: 31px; }
+
+/* Running sandbox */
+.pg-session .toolbar { gap: 15px; }
+.pg-identity,
+.pg-timer {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.pg-identity > svg {
+  width: 44px;
+  height: 44px;
+  padding: 9px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-raised);
+  border-radius: 12px;
+  color: var(--accent);
+}
+.pg-identity code { font-size: 14px; font-weight: 550; }
+.pg-identity .row { gap: 8px; }
+.pg-details { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
+.pg-timer { gap: 6px; color: var(--text-dim); }
+.pg-timer .chip {
+  font: 500 12px var(--font-mono);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  letter-spacing: 0;
+}
+.pg-timer .allow { color: var(--text-dim); }
+.pg-session .small { min-height: 35px; }
+.pg-session .danger svg { height: 14px; width: 14px; }
+
+/* Tool strip and editor */
+.pg-workspace .pg-tabs {
+  display: flex;
+  gap: 5px;
+  padding: 7px 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.pg-workspace .pg-tabs button[role="tab"] {
+  position: relative;
+  min-width: 0;
+  padding: 14px 16px 17px;
+  margin: 0;
+  gap: 8px;
+  border: 0;
+  border-radius: 9px 9px 0 0;
+  box-shadow: none;
+  transform: none;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 13px;
+  letter-spacing: -.01em;
+  text-transform: none;
+}
+.pg-workspace .pg-tabs button[role="tab"]:hover { color: var(--text); background: #b69aff09; }
+.pg-workspace .pg-tabs button[role="tab"].active {
+  color: var(--accent);
+  background: linear-gradient(0deg, #9865ff1f, transparent);
+}
+.pg-workspace .pg-tabs .active::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  box-shadow: 0 -2px 12px #a875ff94;
+}
+.pg-workspace .pg-body { padding: clamp(14px, 2.5cqw, 24px); }
+.pg-workspace textarea.code {
+  display: block;
+  padding: 15px 18px;
+  line-height: 1.7;
+  font-size: 13px;
+  caret-color: var(--accent);
+}
+.pg-python .code { min-height: 260px; }
+.pg-editor-actions,
+.pg-terminal-foot { margin-top: 15px; }
+.pg-run { min-width: 87px; }
+.pg-workspace .hint { font-size: 12px; }
+.pg-shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.pg-shortcut kbd {
+  padding: 2px 6px;
+  background: var(--bg-raised);
+  color: var(--text-dim);
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  font: 11px var(--font-mono);
+}
+.pg-workspace .section-label {
+  font: 550 14px/1.4 var(--font-sans);
+  letter-spacing: -.015em;
+  color: var(--text);
+  text-transform: none;
+}
+.pg-output-head { justify-content: space-between; margin: 18px 0 8px; }
+.pg-output-head .section-label,
+.pg-python .output { margin: 0; }
+.pg-workspace .output { padding: 15px 18px; }
+.pg-workspace .output .result { border-radius: 8px; }
+.pg-terminal-foot .hint:last-child { margin-left: auto; color: var(--text-dim); }
+.pg-file-actions { margin-bottom: 16px; }
+.pg-files .crumbs { overflow-wrap: anywhere; color: var(--text-dim); }
+.pg-files .file-list button {
+  border-radius: 0;
+  box-shadow: none;
+  transform: none;
+  background: var(--bg-input);
+}
+.pg-files .file-list button:hover { background: var(--bg-raised); }
+.pg-files .file-list svg { flex: none; color: var(--accent); }
+.pg-files .file-list .size { flex: none; }
+.pg-file-name { overflow-wrap: anywhere; text-align: left; white-space: normal; font-size: 13px; }
+.pg-file-actions > .hint { margin-left: auto; color: var(--allow); }
+.pg-preview .hint { overflow-wrap: anywhere; }
+.pg-preview .records { border: 1px solid var(--border); border-radius: 10px; }
+.pg-preview .records .chip { white-space: normal; overflow-wrap: anywhere; }
+.pg-preview .records td.actions .row { gap: 8px; }
+.pg-preview .secret { flex-wrap: wrap; }
+.pg-command input { font: 13px var(--font-mono); min-height: 43px; }
+
+@container (max-width: 650px) {
+  .pg-launch { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 14px; }
+  .pg-start { grid-column: 1 / -1; }
+  .pg-session .toolbar .push { margin-left: 0; }
+  .pg-shortcut { display: none; }
+  .pg-workspace .pg-tabs { padding: 5px 6px 0; gap: 3px; }
+  .pg-workspace .pg-tabs button[role="tab"] { flex: 1; padding-inline: 3px; font-size: 12px; }
+  .pg-workspace .files { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 470px) {
+  .pg-setup .panel-body { padding: 16px; }
+  .pg-launch { gap: 14px 9px; }
+  .pg-select select { font-size: 13px; padding-inline: 11px 23px; }
+  .pg-select svg:first-child { display: none; }
+  .pg-select svg:last-child { right: 6px; }
+  .pg-launch .pg-start { width: 100%; }
+  .pg-workspace .pg-idle { min-height: 285px; padding: 32px 18px; }
+  .pg-illustration { transform: scale(.85); margin-bottom: 14px; }
+  .pg-idle p { font-size: 13px; }
+  .pg-workspace .pg-tabs button[role="tab"] { flex-direction: column; gap: 4px; padding: 10px 0; font-size: 11px; }
+  .pg-workspace .pg-body { padding: 13px; }
+  .pg-workspace textarea.code,
+  .pg-workspace .output { padding: 12px; font-size: 12px; }
+  .pg-command button { width: 100%; }
+  .pg-preview .secret code { flex: 0 0 100%; }
+  .pg-editor-actions { gap: 9px; }
+  .pg-editor-actions button { padding: 10px; font-size: 12px; gap: 6px; }
+  .pg-file-actions { gap: 7px; }
+  .pg-file-actions button { padding-inline: 8px; gap: 5px; }
+  .pg-file-actions button svg { width: 14px; }
+  .pg-file-actions button.ghost svg { display: none; }
+  .pg-session .toolbar .push { gap: 7px; }
+}
+@container (max-width: 328px) {
+  .pg-launch { grid-template-columns: minmax(0, 1fr); }
+  .pg-select select { padding-inline-start: 37px; }
+  .pg-select svg:first-child { display: block; left: 11px; }
+  .pg-identity > svg,
+  .pg-timer > svg,
+  .pg-session .danger svg,
+  .pg-file-actions button svg { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pg-start:disabled svg { animation: none; }
+}

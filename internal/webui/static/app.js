@@ -55,9 +55,24 @@ function svg(attrs, shapes) {
 
 // Use the supplied artwork at both wordmark and sign-in sizes.
 const mark = () => h("span", { class: "brand-mark", "aria-hidden": "true" },
-  h("img", { src: "/static/qipher.png", alt: "", width: 60, height: 60 }));
+  h("img", { src: "/static/qipher.webp", alt: "", width: 60, height: 60 }));
 
 const ICONS = {
+  play: [["path", { d: "M6 4.7a1 1 0 0 1 1.5-.89L21 12 7.5 20.19A1 1 0 0 1 6 19.3Z", fill: "currentColor" }]],
+  stop: [["path", { d: "M6 6h12v12H6z", fill: "currentColor" }]],
+  loading: [["path", { d: "M21 12a9 9 0 1 1-9-9" }]],
+  down: [["path", { d: "m6 9 6 6 6-6" }]],
+  folder: [["path", { d: "M2 7V5a1.5 1.5 0 0 1 1.5-1.5H9L12 7h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7Z" }]],
+  preview: [["path", { d: "M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM2 9h20M6 6.5h.2m3 0h.2" }]],
+  restart: [["path", { d: "M3 11a9 9 0 1 1 2.3 7M3 5v6h6" }]],
+  upload: [["path", { d: "M12 15V3m-5 5 5-5 5 5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4" }]],
+  book: [["path", { d: "M12 6C9 4 6 3 2 4v15c4-1 7 0 10 2 3-2 6-3 10-2V4c-4-1-7 0-10 2Zm0 0v15" }]],
+  close: [["path", { d: "m6 6 12 12M6 18 18 6" }]],
+  plus: [["path", { d: "M12 4v16M4 12h16" }]],
+  chevron: [["path", { d: "m9 6 6 6-6 6" }]],
+  clock: [["circle", { cx: 12, cy: 12, r: 9 }], ["path", { d: "M12 7v5l3 2" }]],
+  activity: [["path", { d: "M2 12h5l3-9 4 18 3-9h5" }]],
+  shield: [["path", { d: "M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8.5 12l2.5 2.5 4.5-5" }]],
   lock: [["rect", { x: 5, y: 10, width: 14, height: 11, rx: 2 }], ["path", { d: "M8 10V7a4 4 0 0 1 8 0v3" }]],
   wallet: [["path", { d: "M19 8V5H5a2 2 0 0 0 0 4h15v11H5a2 2 0 0 1-2-2V7m17 5h-5v5h5" }]],
   external: [["path", { d: "M5 19 19 5M6 5h13v13" }]],
@@ -65,7 +80,7 @@ const ICONS = {
   code: [["path", { d: "m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18" }]],
   copy: [["rect", { x: 8, y: 8, width: 12, height: 13, rx: 2 }], ["path", { d: "M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2" }]],
   check: [["path", { d: "m4 12 5 5L20 6" }]],
-  overview: [["rect", { x: 3, y: 3, width: 8, height: 8 }], ["rect", { x: 13, y: 3, width: 8, height: 8 }], ["rect", { x: 3, y: 13, width: 8, height: 8 }], ["rect", { x: 13, y: 13, width: 8, height: 8 }]],
+  overview: [[3, 3], [14, 3], [3, 14], [14, 14]].map(([x, y]) => ["rect", { x, y, width: 7, height: 7, rx: 1.5 }]),
   playground: [["polyline", { points: "4 17 10 11 4 5" }], ["line", { x1: 12, y1: 19, x2: 20, y2: 19 }]],
   sandboxes: [["path", { d: "M21 8l-9-5-9 5 9 5 9-5z" }], ["path", { d: "M3 8v8l9 5 9-5V8" }], ["line", { x1: 12, y1: 13, x2: 12, y2: 21 }]],
   keys: [["circle", { cx: 7.5, cy: 15.5, r: 4.5 }], ["path", { d: "M10.7 12.3L20 3" }], ["path", { d: "M16 7l3 3" }], ["path", { d: "M18 5l2 2" }]],
@@ -85,14 +100,12 @@ function panel(title, meta, ...body) {
 }
 const padded = (...children) => h("div", { class: "panel-body" }, children);
 const chip = (text, tone = "") => h("span", { class: `chip ${tone}` }, text);
-const tile = (value, label, tone = "") => h("div", { class: "tile" }, h("div", { class: `value ${tone}` }, value), h("div", { class: "label" }, label));
 const notice = (kind, text) => h("div", { class: `notice ${kind}`, role: "status" }, text);
 const empty = (text) => h("div", { class: "empty" }, text);
 
 function pageHead(path, title, sub, action) {
-  return h("div", { class: "page-head" },
+  return h("div", { class: "page-head", "data-section": path },
     h("div", {},
-      h("p", { class: "path" }, `~/sandbox/${path}`),
       h("h1", { class: "headline" }, title),
       sub ? h("div", { class: "sub" }, sub) : null),
     action || null);
@@ -165,10 +178,25 @@ function fmtBytes(n) {
   return `${(n / 1048576).toFixed(1)} MB`;
 }
 async function copy(text, btn) {
-  await navigator.clipboard.writeText(text);
-  const old = btn.textContent;
-  btn.textContent = "copied";
-  setTimeout(() => (btn.textContent = old), 1200);
+  if (btn.dataset.copying) return;
+  btn.dataset.copying = "true";
+  const label = btn.getAttribute("aria-label");
+  const children = Array.from(btn.childNodes);
+  try {
+    await navigator.clipboard.writeText(text);
+    btn.replaceChildren(icon("check"));
+    if (btn.classList.contains("copy-step")) btn.setAttribute("aria-label", "Copied");
+    else btn.append("Copied");
+  } catch {
+    btn.replaceChildren("Select and copy");
+    btn.setAttribute("aria-label", "Select and copy");
+  }
+  setTimeout(() => {
+    btn.replaceChildren(...children);
+    if (label) btn.setAttribute("aria-label", label);
+    else btn.removeAttribute("aria-label");
+    delete btn.dataset.copying;
+  }, 1600);
 }
 const shortAddress = (a) => (a ? `${a.slice(0, 6)}…${a.slice(-4)}` : "");
 /** What to call the signed-in person: their email, or their wallet address. */
@@ -193,9 +221,10 @@ function route() {
 }
 
 function topbar(current) {
-  return h("header", { class: "topbar" },
+  return h("header", { class: current ? "topbar" : "topbar auth-nav" },
     h("a", { class: "wordmark", href: "#/overview", "aria-label": BRAND }, mark(), BRAND),
-    current && h("div", { class: "breadcrumb" }, "Workspace", h("span", {}, "/"), h("strong", {}, NAV.find(([id]) => id === current)[1])),
+    current && h("div", { class: "breadcrumb" }, "Workspace", icon("chevron"), h("strong", {}, NAV.find(([id]) => id === current)[1])),
+    !current && h("button", { class: "auth-docs ghost", type: "button", "aria-haspopup": "dialog", onclick: openDocs }, icon("book"), h("span", {}, "Docs")),
     disconnected ? h("span", { class: "status-dot disconnected" }, "API disconnected")
       : h("span", { class: "status-dot" }, "API connected"),
     disconnected && h("button", {
@@ -215,7 +244,7 @@ async function render() {
   const available = (id) => !disconnected || id === "overview" || id === "docs";
   const requested = route();
   const current = available(requested) ? requested : "overview";
-  const main = h("main", { id: "main", class: "main grid-ground" });
+  const main = h("main", { id: "main", class: "main grid-ground", "data-page": current });
   const navItem = ([id, label]) => available(id)
     ? h("a", { class: "rail-row", href: `#/${id}`, "aria-current": id === current ? "page" : null }, icon(id), label)
     : h("button", { class: "rail-row", disabled: true, title: "Connect a sandbox server to enable this section" }, icon(id), label, icon("lock"));
@@ -227,13 +256,13 @@ async function render() {
       h("div", { class: "rail-label" }, "Resources"),
       NAV.filter(([id]) => id === "docs").map(navItem)),
     state.me && h("div", { class: "rail-foot" },
-      h("button", { class: "rail-row", onclick: logout }, icon("signout"), h("span", {}, "Sign out")),
+      h("button", { class: "rail-row", title: "Sign out", "aria-label": "Sign out", onclick: logout }, icon("signout"), h("span", {}, "Sign out")),
       h("a", { class: "rail-row help", href: "https://github.com/usamar98/qipher-updated#readme", target: "_blank", rel: "noopener noreferrer" }, icon("help"), h("span", {}, "Get Help")),
       h("div", { class: "rail-user" },
-        h("span", { class: "avatar", style: "width:26px;height:26px", "aria-hidden": "true" }, initials(state.me)),
+        h("span", { class: "avatar", "aria-hidden": "true" }, initials(state.me)),
         h("div", { style: "min-width:0;flex:1" },
           h("div", { class: "truncate", style: "font-size:12px;line-height:1.2", title: state.me.email || state.me.wallet_address }, displayName(state.me)),
-          h("div", { class: "truncate faint", style: "font-size:10px;line-height:1.2" }, state.me.email ? "signed in" : "signed in · wallet")))));
+          h("div", { class: "truncate faint" }, state.me.email ? "Signed in" : "Connected wallet")))));
 
   root.replaceChildren(topbar(current), h("div", { class: "shell" }, rail, main));
   try {
@@ -301,15 +330,21 @@ function walletSection(inviteInput, onNeedsInvite, startNotice) {
   };
 
   const showButton = () => box.replaceChildren(
-    h("button", { type: "button", class: "solid auth-submit", onclick: showWarning }, icon("wallet"), "Continue with MetaMask"),
+    h("button", { type: "button", class: "solid auth-submit", onclick: showWarning },
+      h("img", { src: "/static/metamask.svg", alt: "", width: 25, height: 24 }), "Continue with MetaMask", icon("arrow")),
     error);
   const showWarning = () => {
+    const cancel = () => {
+      showButton();
+      box.querySelector(".auth-submit").focus({ preventScroll: true });
+    };
     const go = h("button", { type: "button", class: "solid", onclick: () => run(go) }, "I understand — continue");
     box.replaceChildren(h("div", { class: "wallet-warning", role: "alertdialog", "aria-label": "Before you use a wallet" },
-      h("strong", {}, "Keep access to your wallet."),
+      h("strong", {}, icon("wallet"), "Keep access to your wallet."),
       h("p", { class: "dim" }, "If you lose access to this wallet, you can’t recover your Qipher account, API keys or sandboxes."),
-      h("div", { class: "row" }, go, h("button", { type: "button", onclick: showButton }, "Cancel")),
+      h("div", { class: "row" }, go, h("button", { type: "button", onclick: cancel }, "Cancel")),
       error));
+    go.focus({ preventScroll: true });
   };
   showButton();
   return box;
@@ -327,14 +362,24 @@ function AuthPage() {
   };
   account.append(walletSection(null, requestInvite));
   return h("main", { id: "main", class: "auth-ground" },
-    h("section", { class: "auth-box" }, mark(),
-      h("h1", { class: "headline" }, "Sign in to Qipher"),
-      h("p", { class: "lede" }, "Connect your wallet to access your sandbox workspace."),
-      fields, account,
-      h("p", { class: "auth-foot" }, icon("lock"), "Signing is free and sends no transaction.")));
+    h("div", { class: "auth-layout" },
+      h("div", { class: "auth-art", "aria-hidden": "true" },
+        h("img", { src: "/static/sandbox-core.webp", alt: "", width: 1254, height: 1254, fetchpriority: "high" })),
+      h("section", { class: "auth-box", "aria-labelledby": "signin-title" },
+        h("div", { class: "auth-emblem" }, mark()),
+        h("h1", { id: "signin-title", class: "headline" }, "Sign in to Qipher"),
+        h("p", { class: "lede" }, "Connect your wallet to access your sandbox workspace."),
+        fields, account,
+        h("p", { class: "auth-foot" }, icon("lock"), "No gas fees or transactions"),
+        h("div", { class: "auth-install" }, "Need a wallet?",
+          h("a", { href: "https://metamask.io/download/", target: "_blank", rel: "noopener noreferrer" }, "Get MetaMask", icon("external"))))));
 }
 
 // ---------------------------------------------------------------- overview
+
+const tile = (glyph, label, value, detail) => h("div", { class: "overview-metric" },
+  h("dt", {}, glyph, label),
+  h("dd", {}, value, detail && h("span", {}, detail)));
 
 async function Overview(main) {
   if (disconnected) {
@@ -353,76 +398,83 @@ async function Overview(main) {
     return;
   }
   const [running, usage] = await Promise.all([api("GET", "/sandboxes"), api("GET", "/usage")]);
+  const runtime = state.config.runtime;
   main.append(
-    pageHead("overview",
-      [`${running.length} running`, h("span", { class: "faint" }, ` · ${usage.sandboxes} in 30 days`)],
-      null,
-      h("button", { class: "solid", onclick: go("playground") }, "Open Playground")),
-    h("div", { class: "tiles" },
-      tile(`${running.length}/${state.config.max_sandboxes}`, "running now", running.length ? "allow" : ""),
-      tile(usage.sandboxes, "sandboxes · 30 days"),
-      tile(usage.sandbox_minutes.toFixed(1), "sandbox minutes · 30 days"),
-      tile(state.config.runtime, "isolation runtime")),
-    panel([icon("code"), "Quickstart"], "Python SDK",
-      padded(
-        h("p", { class: "dim" }, "Create an API key, install the SDK, then start sandboxes from your own code or AI agent."),
-        quickstartSnippet(),
-        h("div", { class: "row" },
-          h("button", { onclick: go("keys") }, "Create an API key"),
-          h("button", { class: "ghost", onclick: go("docs") }, "Read the docs →")))),
-    panel("SANDBOXES", "NEWEST FIRST", historyTable(usage.recent)));
+    pageHead("overview", "Overview", null,
+      h("button", { class: "solid", onclick: go("playground") }, icon("playground"), "Open Playground")),
+    h("dl", { class: "panel overview-metrics", "aria-label": "Workspace usage" },
+      tile(icon("activity"), "Running now", running.length, `/ ${state.config.max_sandboxes}`),
+      tile(icon("sandboxes"), "Sandboxes", usage.sandboxes, "last 30 days"),
+      tile(icon("clock"), "Compute minutes", usage.sandbox_minutes.toFixed(1), "last 30 days"),
+      tile(icon("shield"), "Isolation runtime", runtime === "gvisor" ? "gVisor" : runtime === "firecracker" ? "Firecracker" : runtime)),
+    h("section", { class: "panel overview-quickstart" },
+      h("div", { class: "guide-intro" },
+        h("div", { class: "guide-art", "aria-hidden": "true" }),
+        h("div", { class: "guide-copy" },
+          h("h2", { class: "headline" }, "Python quickstart"),
+          h("p", { class: "dim" }, "Use the Python SDK to run code in an isolated sandbox."),
+          h("div", { class: "row guide-actions" },
+            h("button", { onclick: go("keys") }, icon("keys"), "Create an API key"),
+            h("button", { class: "ghost", onclick: go("docs") }, "Read the docs", icon("arrow"))))),
+      quickstartSnippet()),
+    h("section", { class: "panel overview-history" },
+      h("header", { class: "panel-head" },
+        h("h2", { class: "title" }, icon("sandboxes"), "Recent sandboxes"),
+        h("button", { class: "small ghost", onclick: go("sandboxes") }, "Manage", icon("arrow"))),
+      historyTable(usage.recent)));
+}
+
+function codeBlock(title, parts) {
+  const code = h("code", {}, parts);
+  return h("div", { class: "code-block" },
+    h("pre", { class: "snippet" }, code),
+    h("button", {
+      type: "button", class: "copy-step ghost", "aria-label": "Copy " + title, title: "Copy code",
+      onclick: (e) => copy(code.textContent, e.currentTarget),
+    }, icon("copy")));
 }
 
 function quickstartSnippet() {
-  const step = (n, title, ...parts) => {
-    const code = h("code", {}, parts);
-    const button = h("button", { type: "button", class: "copy-step", "aria-label": "Copy " + title, title: "Copy code",
-      onclick: async () => {
-        try {
-          await navigator.clipboard.writeText(code.textContent);
-          button.replaceChildren(icon("check"));
-          button.setAttribute("aria-label", "Copied");
-        } catch {
-          button.replaceChildren("Select and copy");
-        }
-        setTimeout(() => {
-          button.replaceChildren(icon("copy"));
-          button.setAttribute("aria-label", "Copy " + title);
-        }, 1800);
-      },
-    }, icon("copy"));
-    return h("div", { class: "step" },
-      h("div", { class: "step-title" }, h("span", {}, n), title),
-      h("div", { class: "code-block" }, h("pre", { class: "snippet" }, code), button));
-  };
+  const step = (n, title, ...parts) => h("div", { class: "step" },
+    h("div", { class: "step-title" }, h("span", {}, n), title), codeBlock(title, parts));
   const kw = (word) => h("span", { class: "keyword" }, word);
   const value = (text) => h("span", { class: "literal" }, text);
+  const fn = (text) => h("span", { class: "function" }, text);
   return h("div", { class: "steps" },
     step("1", "Install the SDK", kw("pip"), " install vetoprotocol-sandbox"),
     step("2", "Set credentials",
-      kw("export"), " SANDBOX_API_URL=", value(disconnected ? "https://sandbox.example.com" : document.documentElement.dataset.apiOrigin || location.origin), "\n",
+      kw("export"), " SANDBOX_API_URL=", h("wbr"), value(disconnected ? "https://sandbox.example.com" : document.documentElement.dataset.apiOrigin || location.origin), "\n",
       kw("export"), " SANDBOX_API_KEY=", value("sk_...")),
     step("3", "Run Python",
       kw("from"), " vetoprotocol_sandbox ", kw("import"), " Sandbox\n\n",
-      kw("with"), " Sandbox.create() ", kw("as"), " sbx:\n",
-      "    print(sbx.run_code(", value('"1 + 1"'), ").text)   ", h("span", { class: "c" }, "# 2")));
+      kw("with"), " Sandbox.", fn("create"), "() ", kw("as"), " sbx:\n",
+      "    ", fn("print"), "(sbx.", fn("run_code"), "(", value('"1 + 1"'), ").text)   ", h("span", { class: "c" }, "# 2")));
 }
 
 const END_TONE = { timeout: "challenge", "init failed": "deny" };
 
+// Keep the column labels next to their values when a table stacks on a phone.
+function recordTable(labels, rows) {
+  for (const row of rows) {
+    labels.forEach((label, i) => { if (label) row.cells[i].dataset.label = label; });
+  }
+  return h("div", { class: "table-wrap records" }, h("table", {},
+    h("thead", {}, h("tr", {}, labels.map((label) => h("th", { scope: "col", class: label ? null : "actions" }, label || "Actions")))),
+    h("tbody", {}, rows)));
+}
+
 function historyTable(rows) {
-  if (!rows.length) return empty("No sandboxes yet. One appears here the first time you start a sandbox — from the Playground or the SDK.");
-  return h("div", { class: "table-wrap" }, h("table", {},
-    h("thead", {}, h("tr", {}, ["sandbox", "template", "started", "duration", "status"].map((t) => h("th", {}, t)))),
-    h("tbody", {}, rows.map((r) => {
+  if (!rows.length) return empty("Start a sandbox in the Playground or with the SDK to see it here.");
+  return recordTable(["Sandbox", "Template", "Started", "Duration", "Status"],
+    rows.map((r) => {
       const end = r.ended_at ? new Date(r.ended_at) : new Date();
       return h("tr", {},
-        h("td", {}, r.sandbox_id),
+        h("td", { class: "mono" }, r.sandbox_id),
         h("td", { class: "dim" }, r.template),
         h("td", { class: "dim" }, fmtTime(r.started_at)),
         h("td", { class: "dim" }, fmtDuration((end - new Date(r.started_at)) / 1000)),
         h("td", {}, r.ended_at ? chip(r.end_reason || "ended", END_TONE[r.end_reason] || "") : chip("running", "allow")));
-    }))));
+    }));
 }
 
 // ---------------------------------------------------------------- sandboxes
@@ -430,29 +482,26 @@ function historyTable(rows) {
 async function Sandboxes(main) {
   const runningPanel = h("div");
   const historyPanel = h("div");
-  const title = h("span");
   main.append(
-    pageHead("sandboxes", title, "Destroyed when killed or when their time runs out.",
-      h("button", { class: "solid", onclick: go("playground") }, "New sandbox")),
+    pageHead("sandboxes", "Sandboxes", "Qipher deletes each sandbox when you stop it or its time runs out.",
+      h("button", { class: "solid", onclick: go("playground") }, icon("plus"), "New sandbox")),
     runningPanel, historyPanel);
 
   const refresh = async () => {
     const [running, usage] = await Promise.all([api("GET", "/sandboxes"), api("GET", "/usage")]);
-    title.textContent = `${running.length} running`;
-    runningPanel.replaceChildren(panel("RUNNING", `${running.length} OF ${state.config.max_sandboxes}`,
-      running.length ? h("div", { class: "table-wrap" }, h("table", {},
-        h("thead", {}, h("tr", {}, ["sandbox", "template", "created", "time left", ""].map((t) => h("th", {}, t)))),
-        h("tbody", {}, running.map((sb) => h("tr", {},
-          h("td", {}, sb.sandbox_id),
+    runningPanel.replaceChildren(panel([icon("sandboxes"), "Running"], `${running.length} of ${state.config.max_sandboxes}`,
+      running.length ? recordTable(["Sandbox", "Template", "Created", "Time left", ""],
+        running.map((sb) => h("tr", {},
+          h("td", { class: "mono" }, sb.sandbox_id),
           h("td", { class: "dim" }, sb.template),
           h("td", { class: "dim" }, fmtTime(sb.created_at)),
           h("td", {}, chip(fmtDuration(remaining(sb.expires_at)), remaining(sb.expires_at) < 60 ? "challenge" : "allow")),
           h("td", { class: "actions" },
-            h("div", { class: "row", style: "justify-content:flex-end" },
-              h("button", { class: "small", onclick: () => { state.sandbox = sb; location.hash = "#/playground"; } }, "Open"),
-              h("button", { class: "small danger", onclick: async () => { await killSandbox(sb.sandbox_id); refresh(); } }, "Kill"))))))))
-        : empty("No running sandboxes.")));
-    historyPanel.replaceChildren(panel("HISTORY", "LAST 20", historyTable(usage.recent)));
+            h("div", { class: "row" },
+              h("button", { class: "small", onclick: () => { state.sandbox = sb; location.hash = "#/playground"; } }, "Open", icon("arrow")),
+              h("button", { class: "small danger", onclick: async () => { await killSandbox(sb.sandbox_id); refresh(); } }, "Kill"))))))
+        : empty("No sandboxes are running.")));
+    historyPanel.replaceChildren(panel([icon("clock"), "History"], "Last 20", historyTable(usage.recent)));
   };
   await refresh();
   const timer = setInterval(() => refresh().catch(() => {}), 5000);
@@ -469,17 +518,16 @@ async function killSandbox(id) {
 async function Keys(main) {
   const listPanel = h("div");
   const created = h("div");
-  const name = h("input", { placeholder: "Key name, e.g. my-agent", maxlength: 64 });
-  const createBtn = h("button", { class: "solid", type: "submit" }, "Create key");
+  const name = h("input", { "aria-label": "Key name", placeholder: "Key name, e.g. my-agent", maxlength: 64 });
+  const createBtn = h("button", { class: "solid", type: "submit" }, icon("plus"), "Create key");
 
   const refresh = async () => {
     const keys = await api("GET", "/api-keys");
-    listPanel.replaceChildren(panel("YOUR KEYS", `${keys.length} ACTIVE`,
-      keys.length ? h("div", { class: "table-wrap" }, h("table", {},
-        h("thead", {}, h("tr", {}, ["name", "key", "created", "last used", ""].map((t) => h("th", {}, t)))),
-        h("tbody", {}, keys.map((k) => h("tr", {},
+    listPanel.replaceChildren(panel([icon("keys"), "Your keys"], `${keys.length} active`,
+      keys.length ? recordTable(["Name", "Key", "Created", "Last used", ""],
+        keys.map((k) => h("tr", {},
           h("td", {}, k.name),
-          h("td", { class: "dim" }, `${k.prefix}…`),
+          h("td", { class: "dim mono" }, `${k.prefix}…`),
           h("td", { class: "dim" }, fmtTime(k.created_at)),
           h("td", {}, k.last_used_at ? h("span", { class: "dim" }, fmtTime(k.last_used_at)) : chip("never")),
           h("td", { class: "actions" }, h("button", {
@@ -489,25 +537,25 @@ async function Keys(main) {
               await api("DELETE", `/api-keys/${k.id}`);
               refresh();
             },
-          }, "Revoke")))))))
+          }, "Revoke")))))
         : empty("No API keys yet. Create one above to use the SDK.")));
   };
 
   main.append(
     pageHead("api-keys", "API keys", "Keys let your code and AI agents create sandboxes. Treat them like passwords."),
-    panel("CREATE A KEY", "SHOWN ONCE",
+    panel([icon("lock"), "Create a key"], "Shown once",
       padded(
         h("form", {
-          class: "row",
+          class: "row key-form",
           onsubmit: async (e) => {
             e.preventDefault();
             createBtn.disabled = true;
             try {
               const res = await api("POST", "/api-keys", { name: name.value });
-              const copyBtn = h("button", { class: "small", type: "button", onclick: (ev) => copy(res.key, ev.currentTarget) }, "copy");
+              const copyBtn = h("button", { class: "small", type: "button", onclick: (ev) => copy(res.key, ev.currentTarget) }, icon("copy"), "Copy");
               created.replaceChildren(
                 h("div", { class: "secret" }, h("code", {}, res.key), copyBtn),
-                h("p", { class: "hint", style: "margin:8px 0 0" }, "Copy it now — it will not be shown again."));
+                h("p", { class: "key-reminder" }, "Copy your key now. You won’t be able to see it again."));
               name.value = "";
               await refresh();
             } catch (err) {
@@ -524,28 +572,42 @@ async function Keys(main) {
 
 // ---------------------------------------------------------------- docs
 
-function Docs(main) {
-  const section = (title, meta, intro, code) => panel(title, meta, padded(intro ? h("p", { class: "dim" }, intro) : null, h("pre", { class: "snippet", style: "margin:0" }, code)));
+function openDocs() {
+  const content = h("div", { class: "docs-content" });
+  const modal = h("dialog", { class: "docs-dialog", "aria-label": "Qipher documentation" },
+    h("header", { class: "docs-bar" }, icon("book"), "Python SDK reference",
+      h("button", { class: "ghost small", "aria-label": "Close documentation", onclick: () => modal.close() }, icon("close"))),
+    content);
+  Docs(content, true);
+  modal.addEventListener("close", () => modal.remove(), { once: true });
+  modal.addEventListener("click", (e) => { if (e.target === modal) modal.close(); });
+  document.body.append(modal);
+  modal.showModal();
+}
+
+function Docs(main, embedded = false) {
+  const section = (title, meta, intro, code) => panel(title, meta,
+    padded(intro ? h("p", { class: "dim" }, intro) : null, codeBlock(title, code)));
+  if (!embedded) main.append(pageHead("docs", "Python SDK reference"));
   main.append(
-    pageHead("docs", "Docs", "Python SDK reference."),
-    panel("SETUP", "THREE STEPS", padded(quickstartSnippet())),
-    section("SANDBOXES", "LIFECYCLE", "A sandbox is an isolated Linux machine. It is destroyed when killed or when its timeout ends.",
+    panel([icon("code"), "Quickstart"], "3 steps", padded(quickstartSnippet())),
+    section("Sandboxes", "Lifecycle", "A sandbox is an isolated Linux machine. Qipher deletes it when you stop it or its time runs out.",
       `sbx = Sandbox.create("code-interpreter", timeout=300, metadata={"user": "42"})
 sbx.set_timeout(600)          # extend: 10 more minutes from now
 Sandbox.list()                # your running sandboxes
 sbx = Sandbox.connect(sandbox_id)
 sbx.kill()`),
-    section("RUN PYTHON", "PERSISTENT KERNEL", "Variables and imports persist between calls, like notebook cells. Charts and tables come back as rich results.",
+    section("Run Python", "Persistent kernel", "Variables and imports persist between calls, like notebook cells. Charts and tables come back as rich results.",
       `ex = sbx.run_code("import pandas as pd\\ndf = pd.DataFrame({'x': [1, 2, 3]})\\nint(df.x.sum())")
 ex.text            # '6'  (last expression)
 ex.logs.stdout     # printed output
 ex.results         # Result(text, html, png) — tables and matplotlib charts
 ex.error           # ExecutionError(name, value, traceback) or None
 sbx.run_code("for i in range(3): print(i)", on_stdout=print)   # stream output`),
-    section("RUN COMMANDS", "SHELL", null,
+    section("Run commands", "Shell", null,
       `r = sbx.commands.run("pip install requests && python3 -V", timeout=120, on_stdout=print)
 r.exit_code, r.stdout, r.stderr`),
-    section("BACKGROUND COMMANDS", "SERVERS · LONG JOBS", "Returns at once; the command keeps running until it exits, is killed or the sandbox ends. Requires SDK 0.3.0 or later.",
+    section("Background commands", "SDK 0.3.0+", "The call returns immediately. The command runs until it exits, you stop it, or the sandbox ends.",
       `h = sbx.commands.run("python3 train.py", background=True, timeout=None)
 h.output().stdout            # output so far
 h.send_stdin("yes\\n")
@@ -553,21 +615,21 @@ r = h.wait(on_stdout=print)  # stream until it exits
 sbx.commands.list()          # [ProcessInfo(pid, cmd, started_at, exited, exit_code, error)]
 sbx.commands.connect(pid)    # from another program
 h.kill()`),
-    section("TERMINAL", "PTY", "An interactive terminal: full-screen programs, Ctrl+C and resizing. Output arrives as raw bytes. Requires SDK 0.2.0 or later.",
+    section("Terminal", "PTY · SDK 0.2.0+", "The interactive terminal supports full-screen programs, Ctrl+C and resizing. Output arrives as raw bytes.",
       `term = sbx.pty.create(cols=120, rows=40, on_data=sys.stdout.buffer.write)
 term.send_stdin("top\\n")
 term.send_stdin("q")         # b"\\x03" is Ctrl+C
 term.resize(100, 30)
 term.send_stdin("exit\\n")
 term.wait()                  # exit code`),
-    section("FILES", "READ · WRITE · LIST", null,
+    section("Files", "Read · Write · List", null,
       `sbx.files.write("data/input.csv", "a,b\\n1,2\\n")
 sbx.files.read("data/input.csv")
 sbx.files.list("data")       # [EntryInfo(name, path, type, size)]
 sbx.files.remove("data")
 w = sbx.files.watch_dir("data", lambda ev: print(ev.type, ev.name), recursive=True)
 w.stop()                     # watch_dir needs vetoprotocol-sandbox 0.4.0+`),
-    section("PREVIEW URLS", "PUBLIC", "Any server listening inside the sandbox gets a public HTTPS URL.",
+    section("Preview URLs", "Public", "Any server listening inside the sandbox gets a public HTTPS URL.",
       `sbx.commands.run("python3 -m http.server 8000", background=True, timeout=None)
 sbx.get_url(8000)   # https://8000-<sandbox-id>.${state.config?.preview_domain || "<domain>"}`));
 }
@@ -575,10 +637,10 @@ sbx.get_url(8000)   # https://8000-<sandbox-id>.${state.config?.preview_domain |
 // ---------------------------------------------------------------- playground
 
 async function Playground(main) {
-  const top = h("div");
-  const body = h("div");
+  const top = h("div", { class: "pg-setup" });
+  const body = h("div", { class: "pg-workspace" });
   main.append(
-    pageHead("playground", "Playground", "Start a sandbox and run Python, shell commands and web servers in it — from the browser."),
+    pageHead("playground", "Playground", "Run Python, work in a terminal and preview web apps in an isolated sandbox."),
     top, body);
 
   if (state.sandbox) {
@@ -590,11 +652,18 @@ async function Playground(main) {
   }
 
   const drawStart = async () => {
-    body.replaceChildren(panel("WORKSPACE", "IDLE",
-      h("div", { class: "placeholder" },
-        h("div", { class: "headline" }, "No sandbox running"),
-        h("div", {}, "Start one above. It is ready in well under a second."))));
+    const title = h("h2", { class: "headline" }, "No sandbox running");
+    const guidance = h("p", {}, "Choose a template and lifetime above, then start your sandbox.");
+    body.replaceChildren(h("section", { class: "panel pg-idle" },
+      h("div", { class: "pg-illustration", "aria-hidden": "true" },
+        h("div", { class: "pg-screen" }, icon("playground")),
+        h("div", { class: "pg-cube" }, icon("sandboxes"))),
+      title, guidance));
     const running = await api("GET", "/sandboxes").catch(() => []);
+    if (running.length) {
+      title.textContent = "Choose a sandbox";
+      guidance.textContent = "Open a running sandbox above or start a new one.";
+    }
     const err = h("div");
     const tpl = h("select", { "aria-label": "Template" }, state.config.templates.map((t) =>
       h("option", { value: t, selected: t === state.config.default_template }, t)));
@@ -602,10 +671,10 @@ async function Playground(main) {
     const life = h("select", { "aria-label": "Lifetime" }, [5, 15, 30, 60].filter((m) => m <= maxMin).map((m) =>
       h("option", { value: m * 60 }, `${m} min`)));
     const startBtn = h("button", {
-      class: "solid",
+      class: "solid pg-start",
       onclick: async () => {
         startBtn.disabled = true;
-        startBtn.textContent = "Starting…";
+        startBtn.replaceChildren(icon("loading"), "Starting…");
         err.replaceChildren();
         try {
           const t0 = performance.now();
@@ -615,18 +684,20 @@ async function Playground(main) {
         } catch (e) {
           err.replaceChildren(notice("error", e.message));
           startBtn.disabled = false;
-          startBtn.textContent = "Start sandbox";
+          startBtn.replaceChildren(icon("play"), "Start sandbox");
         }
       },
-    }, "Start sandbox");
-    top.replaceChildren(panel("NEW SANDBOX", "TEMPLATE · LIFETIME", padded(err,
-      h("div", { class: "toolbar" },
-        h("span", { class: "label" }, "template"), tpl,
-        h("span", { class: "label" }, "lifetime"), life,
-        startBtn,
-        running.length ? h("span", { class: "push" },
-          h("span", { class: "faint" }, "or open"),
-          running.map((sb) => h("button", { class: "small", onclick: () => { state.sandbox = sb; drawSandbox(); } }, sb.sandbox_id))) : null))));
+    }, icon("play"), "Start sandbox");
+    const field = (label, glyph, control) => h("label", { class: "pg-field" }, label,
+      h("span", { class: "pg-select" }, glyph, control, icon("down")));
+    top.replaceChildren(h("section", { class: "panel", "aria-label": "New sandbox" }, padded(err,
+      h("div", { class: "pg-launch" },
+        field("Template", icon("sandboxes"), tpl),
+        field("Lifetime", icon("clock"), life),
+        startBtn),
+      running.length ? h("div", { class: "row pg-resume" },
+        h("span", { class: "dim" }, "Open a running sandbox"),
+        running.map((sb) => h("button", { class: "small", onclick: () => { state.sandbox = sb; drawSandbox(); } }, icon("sandboxes"), sb.sandbox_id))) : null)));
   };
 
   const drawSandbox = () => {
@@ -648,18 +719,20 @@ async function Playground(main) {
       clearInterval(timer);
       drawSandbox();
     };
-    top.replaceChildren(panel("SANDBOX", sb.template.toUpperCase(), padded(h("div", { class: "toolbar" },
-      chip("running", "allow"),
-      h("span", {}, sb.sandbox_id),
-      sb.startedIn ? h("span", { class: "faint" }, `started in ${sb.startedIn} ms`) : null,
+    top.replaceChildren(h("section", { class: "panel pg-session", "aria-label": "Active sandbox" }, padded(h("div", { class: "toolbar" },
+      h("div", { class: "pg-identity" }, icon("sandboxes"),
+        h("div", {},
+          h("div", { class: "row" }, h("code", {}, sb.sandbox_id), chip("Running", "allow")),
+          h("div", { class: "pg-details" }, sb.template,
+            sb.startedIn ? ` · started in ${sb.startedIn} ms` : null))),
       h("span", { class: "push" },
-        left,
+        h("span", { class: "pg-timer" }, icon("clock"), left),
         h("button", { class: "small", onclick: extend }, "+5 min"),
         h("button", { class: "small danger", onclick: async () => {
           clearInterval(timer);
           await killSandbox(sb.sandbox_id).catch(() => {});
           drawStart();
-        } }, "Kill"))))));
+        } }, icon("stop"), "Kill"))))));
     body.replaceChildren(SandboxTabs());
   };
 
@@ -667,16 +740,35 @@ async function Playground(main) {
 }
 
 function SandboxTabs() {
-  const tabs = [["python", "Python"], ["terminal", "Terminal"], ["files", "Files"], ["preview", "Preview"]];
+  const tabs = [["python", "Python", icon("code")], ["terminal", "Terminal", icon("playground")],
+    ["files", "Files", icon("folder")], ["preview", "Preview", icon("preview")]];
   const panes = { python: PythonPane(), terminal: TerminalPane(), files: FilesPane(), preview: PreviewPane() };
-  const bar = h("div", { class: "pg-tabs", role: "tablist" });
-  const content = h("div", { class: "pg-body" });
+  const bar = h("div", { class: "pg-tabs", role: "tablist", "aria-label": "Sandbox tools" });
+  const content = h("div", { class: "pg-body", role: "tabpanel", id: "pg-tool" });
   const select = (id) => {
-    bar.replaceChildren(...tabs.map(([t, label]) =>
-      h("button", { class: t === id ? "active" : "", role: "tab", "aria-selected": t === id ? "true" : "false", onclick: () => select(t) }, label)));
+    tabs.forEach(([t], i) => {
+      const tab = bar.children[i];
+      tab.classList.toggle("active", t === id);
+      tab.setAttribute("aria-selected", String(t === id));
+      tab.tabIndex = t === id ? 0 : -1;
+    });
+    content.setAttribute("aria-labelledby", `pg-tab-${id}`);
     content.replaceChildren(panes[id]);
     panes[id].dispatchEvent(new Event("shown"));
   };
+  // Moving focus alone should never launch a terminal session.
+  tabs.forEach(([id, label, glyph], index) => {
+    bar.append(h("button", {
+      role: "tab", id: `pg-tab-${id}`, "aria-controls": "pg-tool", onclick: () => select(id),
+      onkeydown: (event) => {
+        const count = tabs.length;
+        const next = { ArrowLeft: (index + count - 1) % count, ArrowRight: (index + 1) % count, Home: 0, End: count - 1 };
+        if (!Object.hasOwn(next, event.key)) return;
+        event.preventDefault();
+        bar.children[next[event.key]].focus();
+      },
+    }, glyph, label));
+  });
   select("python");
   return h("section", { class: "panel" }, bar, content);
 }
@@ -730,14 +822,14 @@ function renderResult(ev) {
 
 function PythonPane() {
   const editor = h("textarea", { class: "code", spellcheck: "false", "aria-label": "Python code" }, SAMPLE_CODE);
-  const out = h("div", { class: "output", "data-placeholder": "Output appears here. Press Run or Ctrl+Enter." });
-  const runBtn = h("button", { class: "solid" }, "Run");
+  const out = h("div", { class: "output", "data-placeholder": "Run your code to see the output here." });
+  const runBtn = h("button", { class: "solid pg-run", "aria-keyshortcuts": "Control+Enter Meta+Enter" }, icon("play"), "Run");
   let controller = null;
 
   const run = async () => {
     if (controller) { controller.abort(); return; }
     controller = new AbortController();
-    runBtn.textContent = "Stop";
+    runBtn.replaceChildren(icon("stop"), "Stop");
     out.replaceChildren();
     const t0 = performance.now();
     try {
@@ -747,7 +839,7 @@ function PythonPane() {
       out.append(h("pre", { class: "stderr" }, e.name === "AbortError" ? "Stopped." : e.message));
     } finally {
       controller = null;
-      runBtn.textContent = "Run";
+      runBtn.replaceChildren(icon("play"), "Run");
     }
   };
   runBtn.addEventListener("click", run);
@@ -759,13 +851,15 @@ function PythonPane() {
       editor.setRangeText("    ", s, end, "end");
     }
   });
-  return h("div", {},
+  return h("div", { class: "pg-python" },
     editor,
-    h("div", { class: "row", style: "margin-top:12px" },
+    h("div", { class: "row pg-editor-actions" },
       runBtn,
-      h("button", { onclick: async () => { await api("POST", envd("/code/restart")); out.replaceChildren(h("pre", { class: "meta" }, "Kernel restarted: variables cleared.")); } }, "Restart kernel"),
-      h("button", { class: "ghost", onclick: () => out.replaceChildren() }, "Clear"),
-      h("span", { class: "hint" }, "ctrl+enter to run · variables persist between runs")),
+      h("button", { onclick: async () => { await api("POST", envd("/code/restart")); out.replaceChildren(h("pre", { class: "meta" }, "Kernel restarted: variables cleared.")); } }, icon("restart"), "Restart kernel"),
+      h("span", { class: "hint pg-shortcut" }, h("kbd", {}, "Ctrl"), "+", h("kbd", {}, "Enter"), " to run")),
+    h("div", { class: "row pg-output-head" },
+      h("h3", { class: "section-label" }, "Output"),
+      h("button", { class: "small ghost", onclick: () => out.replaceChildren() }, "Clear")),
     out);
 }
 
@@ -876,11 +970,11 @@ function TerminalPane() {
     term.focus();
   };
 
-  const pane = h("div", {},
+  const pane = h("div", { class: "pg-terminal" },
     screen,
-    h("div", { class: "row", style: "margin-top:10px" },
-      h("button", { class: "small", onclick: restart }, "New session"),
-      h("span", { class: "hint" }, "real terminal · ctrl+c works · keeps running if you leave this tab ·"),
+    h("div", { class: "row pg-terminal-foot" },
+      h("button", { class: "small", onclick: restart }, icon("plus"), "New session"),
+      h("span", { class: "hint" }, "Ctrl+C interrupts a command. Your session stays open across tabs."),
       status));
 
   pane.addEventListener("shown", async () => {
@@ -973,10 +1067,12 @@ function FilesPane() {
       const entries = await api("GET", envd(`/files/list?path=${encodeURIComponent(dir)}`));
       entries.sort((a, b) => (a.type === "dir") === (b.type === "dir") ? a.name.localeCompare(b.name) : a.type === "dir" ? -1 : 1);
       list.replaceChildren(
-        dir !== "/" ? h("button", { onclick: () => { dir = dir.replace(/\/[^/]+\/?$/, "") || "/"; load(); } }, "../") : "",
+        dir !== "/" ? h("button", { onclick: () => { dir = dir.replace(/\/[^/]+\/?$/, "") || "/"; load(); } }, icon("folder"), "../") : "",
         ...entries.map((e) => h("button", {
           onclick: () => (e.type === "dir" ? ((dir = e.path), load()) : openFile(e)),
-        }, e.type === "dir" ? `${e.name}/` : e.name, e.type === "file" ? h("span", { class: "size" }, fmtBytes(e.size)) : null)));
+        }, e.type === "dir" ? icon("folder") : icon("docs"),
+        h("span", { class: "pg-file-name" }, e.type === "dir" ? `${e.name}/` : e.name),
+        e.type === "file" ? h("span", { class: "size" }, fmtBytes(e.size)) : null)));
       if (!entries.length) list.append(h("div", { class: "empty", style: "margin:12px" }, "Empty folder"));
     } catch (e) {
       err.replaceChildren(notice("error", e.message));
@@ -1001,7 +1097,7 @@ function FilesPane() {
     const status = h("span", { class: "hint" });
     viewer.replaceChildren(
       h("div", { class: "row", style: "margin-bottom:10px" },
-        h("span", {}, entry.path),
+        h("span", { class: "pg-file-name" }, entry.path),
         h("button", { class: "small solid", onclick: async () => { await writeFile(entry.path, area.value); status.textContent = "saved"; load(); } }, "Save"),
         h("button", { class: "small danger", onclick: async () => {
           if (!confirm(`Delete ${entry.path}?`)) return;
@@ -1025,10 +1121,10 @@ function FilesPane() {
     upload.value = "";
   });
 
-  const pane = h("div", {},
+  const pane = h("div", { class: "pg-files" },
     err,
-    h("div", { class: "row", style: "margin-bottom:12px" },
-      h("button", { class: "small", onclick: () => upload.click() }, "Upload"),
+    h("div", { class: "row pg-file-actions" },
+      h("button", { class: "small", onclick: () => upload.click() }, icon("upload"), "Upload"),
       h("button", { class: "small", onclick: async () => {
         const name = prompt("New file name:");
         if (!name) return;
@@ -1036,8 +1132,8 @@ function FilesPane() {
         await writeFile(path, "");
         await load();
         openFile({ path, size: 0 });
-      } }, "New file"),
-      h("button", { class: "small ghost", onclick: load }, "Refresh"),
+      } }, icon("plus"), "New file"),
+      h("button", { class: "small ghost", onclick: load }, icon("restart"), "Refresh"),
       live,
       upload),
     h("div", { class: "files" }, h("div", {}, crumbs, list), viewer));
@@ -1048,16 +1144,16 @@ function FilesPane() {
 function PreviewPane() {
   const domain = state.config.preview_domain;
   const cmdInput = h("input", { class: "grow", value: "python3 -m http.server 8000", "aria-label": "Command", spellcheck: "false" });
-  const runBtn = h("button", { class: "solid" }, "Run in background");
+  const runBtn = h("button", { class: "solid" }, icon("play"), "Run in background");
   const runError = h("div");
   const list = h("div");
   const logTitle = h("div", { class: "hint", style: "margin-top:16px" });
   const logs = h("div", { class: "output", "data-placeholder": "Select a process to see its output." });
   let selected = null, logController = null, pollTimer = null;
 
-  const pane = h("div", {},
-    h("p", { class: "dim" }, "Start a web server (or any long-running command) in the background. It keeps running when you leave this tab, and any port it listens on gets a public URL."),
-    h("div", { class: "row" }, cmdInput, runBtn), runError,
+  const pane = h("div", { class: "pg-preview" },
+    h("p", { class: "dim" }, "Run a server or a command in the background. It keeps running across tabs, and each listening port gets a public URL."),
+    h("div", { class: "row pg-command" }, cmdInput, runBtn), runError,
     h("h3", { class: "section-label" }, "Background processes"), list,
     logTitle, logs);
 
@@ -1071,8 +1167,8 @@ function PreviewPane() {
       const url = `${location.protocol}//${port.value}-${state.sandbox.sandbox_id}.${domain}${hostPort}`;
       linkBox.replaceChildren(h("div", { class: "secret" },
         h("code", {}, url),
-        h("button", { class: "small", onclick: (e) => copy(url, e.currentTarget) }, "copy"),
-        h("a", { class: "btn small solid", href: url, target: "_blank", rel: "noopener noreferrer" }, "Open ↗")));
+        h("button", { class: "small", onclick: (e) => copy(url, e.currentTarget) }, icon("copy"), "Copy"),
+        h("a", { class: "btn small solid", href: url, target: "_blank", rel: "noopener noreferrer" }, "Open", icon("external"))));
     };
     port.addEventListener("input", show);
     show();
@@ -1106,15 +1202,14 @@ function PreviewPane() {
       list.replaceChildren(h("p", { class: "hint" }, "Nothing running yet."));
       return;
     }
-    list.replaceChildren(h("div", { class: "table-wrap" }, h("table", {},
-      h("thead", {}, h("tr", {}, h("th", {}, "status"), h("th", {}, "command"), h("th", {}, "pid"), h("th", {}, ""))),
-      h("tbody", {}, procs.slice().reverse().map((p) => h("tr", { class: p.pid === selected ? "selected" : "" },
+    list.replaceChildren(recordTable(["Status", "Command", "PID", ""],
+      procs.slice().reverse().map((p) => h("tr", { class: p.pid === selected ? "selected" : "" },
         h("td", {}, status(p)),
         h("td", {}, h("code", {}, p.cmd)),
         h("td", { class: "dim" }, String(p.pid)),
-        h("td", { class: "actions" },
+        h("td", { class: "actions" }, h("div", { class: "row" },
           h("button", { class: "small", onclick: () => follow(p) }, "Logs"),
-          p.exited ? null : h("button", { class: "small danger", onclick: () => kill(p.pid) }, "Kill"))))))));
+          p.exited ? null : h("button", { class: "small danger", onclick: () => kill(p.pid) }, "Kill")))))));
   };
 
   const follow = async (p) => {
