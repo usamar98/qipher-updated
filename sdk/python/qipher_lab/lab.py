@@ -14,11 +14,10 @@ import urllib.request
 from dataclasses import dataclass, field
 from typing import Callable, Iterator, Optional, Union
 
-DEFAULT_API_URL = "https://sandbox.vetoprotocol.live"
 OutputHandler = Optional[Callable[[str], None]]
 
 
-class SandboxError(Exception):
+class LabError(Exception):
     """An API call failed."""
 
     def __init__(self, status: int, message: str):
@@ -175,7 +174,7 @@ class _Client:
                 raise
         if resp.status >= 400:
             payload = resp.read()
-            raise SandboxError(resp.status, _error_message(payload, resp.reason))
+            raise LabError(resp.status, _error_message(payload, resp.reason))
         return _Response(resp, conn)
 
     def _urllib_request(self, method, path, data, headers, timeout):
@@ -183,7 +182,7 @@ class _Client:
         try:
             return urllib.request.urlopen(req, timeout=timeout)
         except urllib.error.HTTPError as e:
-            raise SandboxError(e.code, _error_message(e.read(), e.reason)) from None
+            raise LabError(e.code, _error_message(e.read(), e.reason)) from None
 
     def json(self, method: str, path: str, body=None, timeout: float = 60):
         with self.request(method, path, body, timeout=timeout) as resp:
@@ -232,8 +231,8 @@ class CommandHandle:
     """A command running in the background. It keeps running when this
     program exits; reconnect with lab.commands.connect(pid)."""
 
-    def __init__(self, sandbox: "Sandbox", pid: int):
-        self._sbx = sandbox
+    def __init__(self, lab: "Lab", pid: int):
+        self._sbx = lab
         self.pid = pid
 
     def _path(self, suffix: str = "") -> str:
@@ -265,8 +264,8 @@ class CommandHandle:
 
 
 class Commands:
-    def __init__(self, sandbox: "Sandbox"):
-        self._sbx = sandbox
+    def __init__(self, lab: "Lab"):
+        self._sbx = lab
 
     def run(
         self,
@@ -302,7 +301,7 @@ class Commands:
     def connect(self, pid: int) -> CommandHandle:
         """A handle for a background command started earlier."""
         if not any(p.pid == pid for p in self.list()):
-            raise SandboxError(404, f"process {pid} not found")
+            raise LabError(404, f"process {pid} not found")
         return CommandHandle(self._sbx, pid)
 
     def kill(self, pid: int) -> bool:
@@ -310,7 +309,7 @@ class Commands:
         try:
             self._sbx._client.request("DELETE", self._sbx._envd(f"/process/{pid}")).close()
             return True
-        except SandboxError as e:
+        except LabError as e:
             if e.status == 404:
                 return False
             raise
@@ -392,8 +391,8 @@ def _abort(resp) -> None:
 
 
 class Files:
-    def __init__(self, sandbox: "Sandbox"):
-        self._sbx = sandbox
+    def __init__(self, lab: "Lab"):
+        self._sbx = lab
 
     def _path(self, endpoint: str, path: str) -> str:
         return self._sbx._envd(endpoint) + "?path=" + urllib.parse.quote(path)
@@ -418,7 +417,7 @@ class Files:
         try:
             self._sbx._client.request("GET", self._path("/files", path)).close()
             return True
-        except SandboxError as e:
+        except LabError as e:
             if e.status == 404:
                 return False
             if e.status == 400:  # a directory
@@ -448,8 +447,8 @@ class PtyHandle:
     """An interactive terminal in the Lab. Output is delivered to the
     on_data callback (raw bytes) from a background thread."""
 
-    def __init__(self, sandbox: "Sandbox", info: dict, on_data: Optional[Callable[[bytes], None]]):
-        self._sbx = sandbox
+    def __init__(self, lab: "Lab", info: dict, on_data: Optional[Callable[[bytes], None]]):
+        self._sbx = lab
         self.id: str = info["id"]
         self.pid: int = info["pid"]
         self.exit_code: Optional[int] = None  # set once the process exits
@@ -474,7 +473,7 @@ class PtyHandle:
                         self._on_data(base64.b64decode(ev["data"]))
                     elif ev.get("type") == "exit":
                         self.exit_code = ev.get("exit_code", -1)
-        except SandboxError as e:
+        except LabError as e:
             if e.status == 404 and self._killed:
                 self.exit_code = -1  # killed before the output stream attached
             else:
@@ -498,7 +497,7 @@ class PtyHandle:
         self._killed = True
         try:
             self._sbx._client.request("DELETE", self._path()).close()
-        except SandboxError as e:
+        except LabError as e:
             if e.status != 404:
                 raise
 
@@ -513,8 +512,8 @@ class PtyHandle:
 
 
 class Pty:
-    def __init__(self, sandbox: "Sandbox"):
-        self._sbx = sandbox
+    def __init__(self, lab: "Lab"):
+        self._sbx = lab
 
     def create(
         self,
@@ -537,19 +536,19 @@ class Pty:
         for info in self.list():
             if info["id"] == pty_id:
                 return PtyHandle(self._sbx, info, on_data)
-        raise SandboxError(404, f"pty {pty_id} not found")
+        raise LabError(404, f"pty {pty_id} not found")
 
     def list(self) -> list:
         return self._sbx._client.json("GET", self._sbx._envd("/pty"))
 
 
-class Sandbox:
+class Lab:
     """A running Lab. Use the object returned by create() as a
     context manager to kill it automatically."""
 
     def __init__(self, info: dict, client: _Client):
         self._client = client
-        self.sandbox_id: str = info["sandbox_id"]
+        self.lab_id: str = info["sandbox_id"]
         self.template: str = info["template"]
         self.metadata: dict = info.get("metadata") or {}
         self.expires_at: str = info["expires_at"]
@@ -559,10 +558,16 @@ class Sandbox:
 
     @staticmethod
     def _make_client(api_key: Optional[str], api_url: Optional[str]) -> _Client:
-        api_key = api_key or os.environ.get("SANDBOX_API_KEY")
+        # Read matching credentials together. Never send a key from one
+        # configuration to a server chosen by the other configuration.
+        prefix = "LAB" if "LAB_API_KEY" in os.environ or "LAB_API_URL" in os.environ else "SANDBOX"
+        api_key = api_key or os.environ.get(f"{prefix}_API_KEY")
+        api_url = api_url or os.environ.get(f"{prefix}_API_URL")
         if not api_key:
-            raise ValueError("API key missing: pass api_key= or set SANDBOX_API_KEY")
-        return _Client(api_url or os.environ.get("SANDBOX_API_URL", DEFAULT_API_URL), api_key)
+            raise ValueError("Pass api_key= or set LAB_API_KEY")
+        if not api_url:
+            raise ValueError("Pass api_url= or set LAB_API_URL")
+        return _Client(api_url, api_key)
 
     @classmethod
     def create(
@@ -574,23 +579,26 @@ class Sandbox:
         envs: Optional[dict] = None,
         api_key: Optional[str] = None,
         api_url: Optional[str] = None,
-    ) -> "Sandbox":
+    ) -> "Lab":
         """Start a new Lab. timeout is its lifetime in seconds."""
         client = cls._make_client(api_key, api_url)
         body = {"template": template or "", "timeout": timeout, "metadata": metadata or {}, "env_vars": envs or {}}
         return cls(client.json("POST", "/sandboxes", body, timeout=120), client)
 
     @classmethod
-    def connect(cls, sandbox_id: str, *, api_key: Optional[str] = None, api_url: Optional[str] = None) -> "Sandbox":
+    def connect(cls, lab_id: str, *, api_key: Optional[str] = None, api_url: Optional[str] = None) -> "Lab":
         client = cls._make_client(api_key, api_url)
-        return cls(client.json("GET", f"/sandboxes/{sandbox_id}"), client)
+        return cls(client.json("GET", f"/sandboxes/{lab_id}"), client)
 
     @classmethod
     def list(cls, *, api_key: Optional[str] = None, api_url: Optional[str] = None) -> list:
-        return cls._make_client(api_key, api_url).json("GET", "/sandboxes")
+        labs = cls._make_client(api_key, api_url).json("GET", "/sandboxes")
+        for lab in labs:
+            lab["lab_id"] = lab.pop("sandbox_id")
+        return labs
 
     def _envd(self, path: str) -> str:
-        return f"/sandboxes/{self.sandbox_id}/envd{path}"
+        return f"/sandboxes/{self.lab_id}/envd{path}"
 
     def run_code(
         self,
@@ -631,7 +639,7 @@ class Sandbox:
     def get_host(self, port: int) -> str:
         """Public host name for a port inside the Lab: <port>-<id>.<domain>."""
         domain = urllib.parse.urlparse(self._client.api_url).hostname
-        return f"{port}-{self.sandbox_id}.{domain}"
+        return f"{port}-{self.lab_id}.{domain}"
 
     def get_url(self, port: int) -> str:
         scheme = urllib.parse.urlparse(self._client.api_url).scheme
@@ -639,30 +647,30 @@ class Sandbox:
 
     def set_timeout(self, seconds: int) -> None:
         """Reset the Lab's remaining lifetime to `seconds` from now."""
-        info = self._client.json("POST", f"/sandboxes/{self.sandbox_id}/timeout", {"timeout": seconds})
+        info = self._client.json("POST", f"/sandboxes/{self.lab_id}/timeout", {"timeout": seconds})
         self.expires_at = info["expires_at"]
 
     def is_running(self) -> bool:
         try:
-            self._client.json("GET", f"/sandboxes/{self.sandbox_id}")
+            self._client.json("GET", f"/sandboxes/{self.lab_id}")
             return True
-        except SandboxError as e:
+        except LabError as e:
             if e.status == 404:
                 return False
             raise
 
     def kill(self) -> None:
         try:
-            self._client.request("DELETE", f"/sandboxes/{self.sandbox_id}").close()
-        except SandboxError as e:
+            self._client.request("DELETE", f"/sandboxes/{self.lab_id}").close()
+        except LabError as e:
             if e.status != 404:
                 raise
 
-    def __enter__(self) -> "Sandbox":
+    def __enter__(self) -> "Lab":
         return self
 
     def __exit__(self, *exc) -> None:
         self.kill()
 
     def __repr__(self) -> str:
-        return f"Sandbox(id={self.sandbox_id!r}, template={self.template!r}, expires_at={self.expires_at!r})"
+        return f"Lab(id={self.lab_id!r}, template={self.template!r}, expires_at={self.expires_at!r})"

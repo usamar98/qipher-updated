@@ -3,7 +3,7 @@
 Start an isolated Linux Lab for an AI agent. You can run Python and shell commands, work with files and open public URLs for apps. Qipher deletes the Lab when you stop it or its time runs out.
 
 ```bash
-pip install vetoprotocol-sandbox
+pip install https://app.qipher.xyz/qipher-lab.tar.gz
 ```
 
 No dependencies — standard library only. Python 3.9+.
@@ -14,14 +14,14 @@ No dependencies — standard library only. Python 3.9+.
 2. Set your API key and the URL of your Lab server in the environment. Replace the example values below.
 
    ```bash
-   export SANDBOX_API_URL=https://lab.example.com
-   export SANDBOX_API_KEY=sk_...
+   export LAB_API_URL=https://lab.example.com
+   export LAB_API_KEY=sk_...
    ```
 
-3. Run code in a Lab. The example imports the published SDK class as `Lab`.
+3. Run code in a Lab.
 
    ```python
-   from vetoprotocol_sandbox import Sandbox as Lab
+   from qipher_lab import Lab
 
    with Lab.create() as lab:
        print(lab.run_code("1 + 1").text)   # 2
@@ -97,13 +97,13 @@ lab.files.read("data/input.csv")
 lab.files.read("image.png", format="bytes")
 lab.files.list("data")                            # [EntryInfo(name, path, type, size)]
 lab.files.exists("data/input.csv")
-lab.files.remove("data")
 
 # Watch a folder: on_event gets FilesystemEvent(name, type, is_dir) with
 # type create | write | remove | rename | chmod, on a background thread.
 handle = lab.files.watch_dir("data", lambda ev: print(ev.type, ev.name), recursive=True)
 ...
 handle.stop()
+lab.files.remove("data")
 ```
 
 ## Preview URLs
@@ -122,7 +122,7 @@ lab = Lab.create("code-interpreter", timeout=300, metadata={"user": "42"}, envs=
 lab.set_timeout(600)              # reset the remaining lifetime to 10 minutes
 lab.is_running()
 Lab.list()                          # your running Labs
-lab = Lab.connect(lab.sandbox_id)    # reconnect by ID
+lab = Lab.connect(lab.lab_id)       # reconnect by ID
 lab.kill()
 ```
 
@@ -132,10 +132,12 @@ Templates: `code-interpreter` (Python with numpy, pandas, matplotlib, requests) 
 
 | Setting | Argument | Environment variable | Default |
 |---|---|---|---|
-| API key | `api_key=` | `SANDBOX_API_KEY` | — (required) |
-| API URL | `api_url=` | `SANDBOX_API_URL` | `https://sandbox.vetoprotocol.live` |
+| API key | `api_key=` | `LAB_API_KEY` | Required |
+| API URL | `api_url=` | `LAB_API_URL` | Required |
 
-Failed API calls raise `SandboxError` with `.status` (HTTP status) and `.message`.
+Use the server URL shown in your dashboard. Set both environment variables together. Explicit arguments take priority. The SDK still accepts the original pair of variables when neither new variable is present.
+
+Failed API calls raise `LabError` with `.status` (HTTP status) and `.message`.
 
 ## License
 

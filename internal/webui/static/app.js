@@ -104,6 +104,25 @@ const chip = (text, tone = "") => h("span", { class: `chip ${tone}` }, text);
 const notice = (kind, text) => h("div", { class: `notice ${kind}`, role: "status" }, text);
 const empty = (text) => h("div", { class: "empty" }, text);
 
+// Share one animation frame across dynamically mounted cards. The CSS owns
+// the hover/leave transition, including when the pointer exits the window.
+const cardMotion = matchMedia("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)");
+let lightFrame;
+document.addEventListener("pointermove", (event) => {
+  if (!cardMotion.matches || event.pointerType === "touch" || event.buttons || !(event.target instanceof Element)) return;
+  const card = event.target.closest(".overview-metric, .panel:not(.overview-metrics), .auth-box, .connect-hero");
+  if (!card) return;
+  const { clientX, clientY } = event;
+  cancelAnimationFrame(lightFrame);
+  lightFrame = requestAnimationFrame(() => {
+    if (!card.isConnected) return;
+    const { left, top, width, height } = card.getBoundingClientRect();
+    if (!width || !height) return;
+    card.style.setProperty("--light-x", ((clientX - left) / width).toFixed(3));
+    card.style.setProperty("--light-y", ((clientY - top) / height).toFixed(3));
+  });
+}, { passive: true });
+
 function pageHead(path, title, sub, action) {
   return h("div", { class: "page-head", "data-section": path },
     h("div", {},
@@ -460,12 +479,12 @@ function quickstartSnippet() {
   const value = (text) => h("span", { class: "literal" }, text);
   const fn = (text) => h("span", { class: "function" }, text);
   return h("div", { class: "steps" },
-    step("1", "Install the SDK", kw("pip"), " install vetoprotocol-sandbox"),
+    step("1", "Install the SDK", kw("pip"), " install ", value("https://app.qipher.xyz/qipher-lab.tar.gz")),
     step("2", "Set credentials",
-      kw("export"), " SANDBOX_API_URL=", h("wbr"), value(disconnected ? "https://lab.example.com" : document.documentElement.dataset.apiOrigin || location.origin), "\n",
-      kw("export"), " SANDBOX_API_KEY=", value("sk_...")),
+      kw("export"), " LAB_API_URL=", h("wbr"), value(disconnected ? "https://lab.example.com" : document.documentElement.dataset.apiOrigin || location.origin), "\n",
+      kw("export"), " LAB_API_KEY=", value("sk_...")),
     step("3", "Run Python",
-      kw("from"), " vetoprotocol_sandbox ", kw("import"), " Sandbox ", kw("as"), " Lab\n\n",
+      kw("from"), " qipher_lab ", kw("import"), " Lab\n\n",
       kw("with"), " Lab.", fn("create"), "() ", kw("as"), " lab:\n",
       "    ", fn("print"), "(lab.", fn("run_code"), "(", value('"1 + 1"'), ").text)   ", h("span", { class: "c" }, "# 2")));
 }
@@ -611,12 +630,12 @@ function Docs(main, embedded = false) {
   main.append(
     panel([icon("code"), "Quickstart"], "3 steps", padded(quickstartSnippet())),
     section("Lab", "Lifecycle", "A Lab is an isolated Linux machine. Qipher deletes it when you stop it or its time runs out.",
-      `from vetoprotocol_sandbox import Sandbox as Lab
+      `from qipher_lab import Lab
 
 lab = Lab.create("code-interpreter", timeout=300, metadata={"user": "42"})
 lab.set_timeout(600)          # extend by resetting the timer to 10 minutes
 Lab.list()                    # your running Labs
-lab = Lab.connect(lab.sandbox_id)
+lab = Lab.connect(lab.lab_id)
 lab.kill()`),
     section("Run Python", "Persistent kernel", "Variables and imports persist between calls, like notebook cells. Charts and tables come back as rich results.",
       `ex = lab.run_code("import pandas as pd\\ndf = pd.DataFrame({'x': [1, 2, 3]})\\nint(df.x.sum())")
@@ -647,9 +666,9 @@ term.wait()                  # exit code`),
       `lab.files.write("data/input.csv", "a,b\\n1,2\\n")
 lab.files.read("data/input.csv")
 lab.files.list("data")       # [EntryInfo(name, path, type, size)]
-lab.files.remove("data")
 w = lab.files.watch_dir("data", lambda ev: print(ev.type, ev.name), recursive=True)
-w.stop()                     # watch_dir needs vetoprotocol-sandbox 0.4.0+`),
+w.stop()
+lab.files.remove("data")`),
     section("Preview URLs", "Public", "Any server listening inside the Lab gets a public HTTPS URL.",
       `lab.commands.run("python3 -m http.server 8000", background=True, timeout=None)
 lab.get_url(8000)   # https://8000-<lab-id>.${state.config?.preview_domain || "<domain>"}`));
@@ -1195,7 +1214,7 @@ function PreviewPane() {
     show();
     pane.append(h("h3", { class: "section-label" }, "Preview URL"), h("div", { class: "row" }, h("span", { class: "label" }, "port"), port), linkBox);
   } else {
-    pane.append(notice("error", "Set a preview domain on the Lab server with the -domain flag (SANDBOXD_DOMAIN)."));
+    pane.append(notice("error", "Set a preview domain on the Lab server with the -domain flag."));
   }
   // Suggest the port a command mentions, e.g. "http.server 8000" or "--port 3000".
   cmdInput.addEventListener("input", () => {

@@ -1,6 +1,6 @@
-"""End-to-end tests against a running sandboxd.
+"""End-to-end tests against a running Qipher server.
 
-    SANDBOX_API_URL=http://127.0.0.1:8080 SANDBOX_API_KEY=... \
+    LAB_API_URL=http://127.0.0.1:8080 LAB_API_KEY=... \
         python -m unittest discover -s sdk/python/tests -v
 """
 
@@ -11,18 +11,18 @@ import time
 import unittest
 import urllib.request
 
-from vetoprotocol_sandbox import Sandbox, SandboxError
+from qipher_lab import Lab, LabError
 
-API_URL = os.environ.get("SANDBOX_API_URL")
+API_URL = os.environ.get("LAB_API_URL")
 
 
-@unittest.skipUnless(API_URL and os.environ.get("SANDBOX_API_KEY"), "set SANDBOX_API_URL and SANDBOX_API_KEY")
+@unittest.skipUnless(API_URL and os.environ.get("LAB_API_KEY"), "set LAB_API_URL and LAB_API_KEY")
 class EndToEnd(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         start = time.monotonic()
-        cls.sbx = Sandbox.create("code-interpreter", timeout=120, metadata={"suite": "e2e"}, envs={"GREETING": "hi"})
-        print(f"\nsandbox {cls.sbx.sandbox_id} created in {(time.monotonic() - start) * 1000:.0f} ms")
+        cls.sbx = Lab.create("code-interpreter", timeout=120, metadata={"suite": "e2e"}, envs={"GREETING": "hi"})
+        print(f"\nLab {cls.sbx.lab_id} created in {(time.monotonic() - start) * 1000:.0f} ms")
 
     @classmethod
     def tearDownClass(cls):
@@ -76,7 +76,7 @@ class EndToEnd(unittest.TestCase):
         time.sleep(0.5)
         self.assertEqual(len(seen), count, "events delivered after stop()")
 
-        with self.assertRaises(SandboxError) as ctx:
+        with self.assertRaises(LabError) as ctx:
             self.sbx.files.watch_dir("no-such-dir", on_event)
         self.assertEqual(ctx.exception.status, 404)
 
@@ -99,7 +99,7 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(ex.error.name, "NameError")
 
     def test_preview_port(self):
-        self.sbx.files.write("site/index.html", "<h1>hello from the sandbox</h1>")
+        self.sbx.files.write("site/index.html", "<h1>hello from the Lab</h1>")
         server = self.sbx.commands.run("cd site && exec python3 -m http.server 3000", background=True, timeout=20)
         self.addCleanup(server.kill)
         host = self.sbx.get_host(3000)
@@ -108,7 +108,7 @@ class EndToEnd(unittest.TestCase):
             req = urllib.request.Request(API_URL.rstrip("/") + "/index.html", headers={"Host": host})
             try:
                 with urllib.request.urlopen(req, timeout=5) as resp:
-                    self.assertIn(b"hello from the sandbox", resp.read())
+                    self.assertIn(b"hello from the Lab", resp.read())
                     return
             except Exception:
                 if time.monotonic() > deadline:
@@ -139,7 +139,7 @@ class EndToEnd(unittest.TestCase):
         info = next(p for p in self.sbx.commands.list() if p.pid == long_running.pid)
         self.assertEqual((info.exited, info.error), (True, "killed"))
         self.assertFalse(self.sbx.commands.kill(999999))
-        with self.assertRaises(SandboxError):
+        with self.assertRaises(LabError):
             self.sbx.commands.connect(999999)
 
     def test_pty(self):
@@ -211,8 +211,8 @@ class EndToEnd(unittest.TestCase):
     def test_timeout_and_errors(self):
         self.sbx.set_timeout(90)
         self.assertTrue(self.sbx.is_running())
-        with self.assertRaises(SandboxError) as ctx:
-            Sandbox.connect("doesnotexist1")
+        with self.assertRaises(LabError) as ctx:
+            Lab.connect("doesnotexist1")
         self.assertEqual(ctx.exception.status, 404)
 
 

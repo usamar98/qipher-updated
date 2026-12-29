@@ -1,4 +1,5 @@
-// Publish only sandboxd's embedded web assets. The Python package is an SDK.
+// The dashboard and the downloadable Python SDK are both static assets.
+import { execFileSync } from "node:child_process";
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 
 const source = "internal/webui/static";
@@ -8,7 +9,7 @@ const output = ".vercel/output";
 const dashboardHosts = ["app.qipher.xyz", "python-two-xi.vercel.app"];
 const qipherProduction = process.env.VERCEL_ENV === "production" &&
   dashboardHosts.includes(process.env.VERCEL_PROJECT_PRODUCTION_URL);
-const origin = process.env.SANDBOX_API_URL?.trim() ??
+const origin = (process.env.LAB_API_URL ?? process.env.SANDBOX_API_URL)?.trim() ??
   (qipherProduction ? "https://srv2315679.hstgr.cloud" : "");
 const routes = [
   {
@@ -29,7 +30,7 @@ if (origin) {
   const api = new URL(origin);
   if (api.protocol !== "https:" || api.href !== api.origin + "/" || api.username || api.password ||
       [process.env.VERCEL_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL, process.env.VERCEL_BRANCH_URL].includes(api.host)) {
-    throw new Error("SANDBOX_API_URL must be the HTTPS origin of a separate sandboxd server.");
+    throw new Error("LAB_API_URL must be the HTTPS origin of a separate Qipher Lab server.");
   }
   // The SDK builds preview URLs from its API origin, which owns the wildcard DNS.
   html = html.replace("<html ", `<html data-api-origin="${api.origin}" `);
@@ -43,7 +44,7 @@ if (origin) {
 } else {
   html = html.replace("<html ", "<html data-disconnected ");
   if (!html.includes("data-disconnected")) throw new Error("Cannot mark the dashboard as disconnected.");
-  console.log("SANDBOX_API_URL is unset. Publishing the dashboard with sign-in disabled.");
+  console.log("LAB_API_URL is unset. Publishing the dashboard with sign-in disabled.");
 }
 
 await mkdir(output + "/static", { recursive: true });
@@ -52,4 +53,10 @@ await cp(source, output + "/static/static", {
   filter: path => !path.endsWith("index.html"),
 });
 await writeFile(output + "/static/index.html", html);
+// Package only SDK sources. Never include local caches, tests or credentials.
+execFileSync("tar", [
+  "-czf", output + "/static/qipher-lab.tar.gz", "-C", "sdk",
+  "python/pyproject.toml", "python/README.md", "python/LICENSE",
+  "python/qipher_lab/__init__.py", "python/qipher_lab/lab.py", "python/vetoprotocol_sandbox.py",
+]);
 await writeFile(output + "/config.json", JSON.stringify({ version: 3, routes }, null, 2));

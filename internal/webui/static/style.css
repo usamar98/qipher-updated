@@ -400,6 +400,69 @@ h3.section-label { font-size: 10.5px; letter-spacing: 0.14em; text-transform: up
 .crumbs { font-size: 11.5px; margin-bottom: 8px; color: var(--text-faint); }
 textarea.viewer { min-height: 380px; }
 
+/* Animate stable containers once, so refreshing the Lab tables leaves them in place. */
+@keyframes glass-arrive {
+  from { opacity: 0; translate: 0 9px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(.auth-box, .docs-dialog[open], .connect-hero, .overview-metric, .wallet-warning,
+         .main > .panel:not(.overview-metrics), .main > div:not(.page-head), .key-form + div .secret) {
+    animation: glass-arrive .38s cubic-bezier(.2,.75,.25,1) backwards;
+  }
+  .overview-metric:nth-child(2) { animation-delay: 40ms; }
+  .overview-metric:nth-child(3) { animation-delay: 80ms; }
+  .overview-metric:nth-child(4) { animation-delay: 120ms; }
+  .overview-quickstart { animation-delay: 100ms; }
+  .overview-history { animation-delay: 150ms; }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :where(.panel:not(.overview-metrics), .overview-metric, .auth-box, .connect-hero) {
+    position: relative; isolation: isolate;
+    --tilt: .65deg; --lift: -2px;
+    transition: transform .32s cubic-bezier(.2,.75,.25,1), border-color .3s, box-shadow .35s;
+  }
+  .overview-metric { --tilt: 4deg; --lift: -5px; }
+  .auth-box { --tilt: 1.5deg; --lift: -3px; }
+  :where(.panel:not(.overview-metrics), .overview-metric, .auth-box, .connect-hero)::after {
+    content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+    pointer-events: none; opacity: 0; transition: opacity .35s;
+    --x: calc(var(--light-x, .5) * 100%);
+    --y: calc(var(--light-y, 0) * 100%);
+    background:
+      radial-gradient(ellipse 112px 3px at var(--x) 0, #fff9, transparent),
+      radial-gradient(ellipse 320px 215px at var(--x) var(--y), #eaf4ff1c, #b29aff0c 48%, transparent);
+  }
+  :where(.panel:not(.overview-metrics), .overview-metric, .auth-box, .connect-hero):hover::after { opacity: 1; }
+  :where(.panel:not(.overview-metrics), .overview-metric, .connect-hero):hover, .auth-box:hover {
+    border-color: #f4fbffab #deecff5e #cabbff40;
+    box-shadow: var(--glass-elevation), 0 12px 30px -9px #03081785, 0 2px 24px -6px #a082ff33;
+    transform: perspective(1100px) translateY(var(--lift))
+      rotateX(calc((.5 - var(--light-y, .5)) * var(--tilt)))
+      rotateY(calc((var(--light-x, .5) - .5) * var(--tilt)));
+  }
+  /* Keep editing, terminal selection and form controls on a stationary plane. */
+  .pg-workspace > .panel:not(.pg-idle), .pg-setup > .panel, .panel:has(.key-form), .auth-box:has(input):hover {
+    transform: none;
+  }
+  :is(.auth-emblem, .guide-art, .overview-metric dt svg, .pg-illustration, .panel-head .title svg, .pg-identity > svg) {
+    transition: translate .38s cubic-bezier(.2,.75,.25,1), scale .38s;
+  }
+  :is(.auth-box, .overview-metric, .panel):hover :is(.auth-emblem, .guide-art, dt svg, .pg-illustration, .panel-head .title svg, .pg-identity > svg) {
+    translate: 0 -2px; scale: 1.045;
+  }
+  :where(.code-block, .wallet-warning, .secret, .file-list, .empty, .output, .output .result,
+         .term-box, .pg-preview .records, .overview-quickstart .steps, .docs-dialog, .notice) {
+    transition: border-color .25s, box-shadow .3s;
+  }
+  :where(.code-block, .wallet-warning, .secret, .file-list, .empty, .output, .term-box,
+         .pg-preview .records, .overview-quickstart .steps):hover {
+    border-color: #cbdcff61;
+    box-shadow: var(--inset-shadow), inset 0 1px 10px #b9cfff09, 0 4px 14px #03071938;
+  }
+  .output .result:hover, .docs-dialog:hover, .notice:hover { border-color: #dbeaff61; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   :is(button, .btn, .rail-row):hover, :is(button, .btn, .rail-row):active { transform: none !important; }

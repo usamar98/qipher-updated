@@ -25,5 +25,5 @@ for _ in $(seq 50); do
   sleep 0.1
 done
 
-SANDBOX_API_URL="http://127.0.0.1:$port" SANDBOX_API_KEY="$key" PYTHONPATH=sdk/python \
+LAB_API_URL="http://127.0.0.1:$port" LAB_API_KEY="$key" PYTHONPATH=sdk/python \
   python3 -m unittest discover -s sdk/python/tests -v

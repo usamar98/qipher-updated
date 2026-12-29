@@ -2,10 +2,16 @@
 
 Qipher gives each AI agent an isolated Linux Lab. Open the Workspace or use the API to run commands and Python code, manage files and preview web apps. Qipher deletes each Lab when you stop it or its time runs out.
 
-The examples import the published Python SDK class as `Lab`. Existing API paths, response fields and environment variables keep their original names so existing clients continue to work.
+Install the [Qipher Lab SDK](sdk/python/README.md) and set the Lab server URL and your API key from the dashboard.
+
+```bash
+pip install https://app.qipher.xyz/qipher-lab.tar.gz
+export LAB_API_URL=https://srv2315679.hstgr.cloud
+export LAB_API_KEY=sk_...
+```
 
 ```python
-from vetoprotocol_sandbox import Sandbox as Lab
+from qipher_lab import Lab
 
 with Lab.create("code-interpreter", timeout=300) as lab:
     lab.files.write("data.csv", "x\n1\n2\n3\n")
@@ -98,9 +104,11 @@ make e2e         # local sandboxd + Python SDK end-to-end tests
 
 Use the repository root as the Vercel **Root Directory** (leave the field empty) and select **Other** as the Framework Preset. Keep the build, install and output overrides off. The root `vercel.json` runs `node scripts/build-vercel.mjs`, which publishes the dashboard using Vercel's Build Output API. The `sdk/python` directory contains a client library.
 
-Qipher's [production dashboard](https://app.qipher.xyz/) and [Vercel alias](https://python-two-xi.vercel.app/) use the [Hostinger API and dashboard](https://srv2315679.hstgr.cloud/). Use the Hostinger URL for the Python SDK so that preview URLs resolve. The default connection only applies to production builds with one of these two dashboard domains. An explicit **SANDBOX_API_URL** overrides the default. Set it to an empty string and redeploy to disconnect the dashboard before retiring the VPS.
+The build also packages the SDK source as `/qipher-lab.tar.gz` so the Quickstart command installs the version shipped with the dashboard. To install from a local checkout, run `pip install ./sdk/python` from the project root.
 
-Previews and other projects default to Overview and Docs with sign-in disabled. To connect a different backend, deploy `sandboxd` on Linux as described below, then check `/health` and `/api/config` on its HTTPS origin. Set **SANDBOX_API_URL** in Vercel to that origin and redeploy. Use only a server you trust to handle session cookies and API requests. Leave API keys out of the build.
+Qipher's [production dashboard](https://app.qipher.xyz/) and [Vercel alias](https://python-two-xi.vercel.app/) use the [Hostinger API and dashboard](https://srv2315679.hstgr.cloud/). Use the Hostinger URL for the Python SDK so that preview URLs resolve. The default connection only applies to production builds with one of these two dashboard domains. An explicit **LAB_API_URL** overrides the default. Set it to an empty string and redeploy to disconnect the dashboard before retiring the VPS.
+
+Previews and other projects default to Overview and Docs with sign-in disabled. To connect a different backend, deploy `sandboxd` on Linux as described below, then check `/health` and `/api/config` on its HTTPS origin. Set **LAB_API_URL** in Vercel to that origin and redeploy. Use only a server you trust to handle session cookies and API requests. Leave API keys out of the build.
 
 Vercel forwards API requests to the Linux host, which runs the Labs, stores SQLite data and serves wildcard previews. Qipher's VPS imports [the production Caddy rules](deploy/qipher-hostinger.caddy) from `/etc/caddy/sandboxd-qipher.caddy`. For both wallet endpoints, these rules map each approved HTTPS origin to its exact dashboard host. Each challenge can be verified only on the host that issued it. The browser checks the domain, URI and account before requesting a signature.
 
@@ -124,8 +132,8 @@ Deploying to Vercel updates the frontend. For changes to the Go service or its e
    ```
 4. **From your machine:**
    ```bash
-   pip install vetoprotocol-sandbox
-   SANDBOX_API_URL=https://lab.example.com SANDBOX_API_KEY=<key> \
+   pip install ./sdk/python
+   LAB_API_URL=https://lab.example.com LAB_API_KEY=sk_... \
      python -m unittest discover -s sdk/python/tests -v
    ```
 
