@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Compare gVisor (systrap platform, the no-KVM mode a Hostinger VPS needs)
 # against Firecracker snapshot restore. Both use the same python:3.12-slim
-# rootfs; every run starts a fresh sandbox, runs one command, and tears it down.
+# rootfs; every run starts a fresh Lab, runs one command, and tears it down.
 #
 #   scripts/runtime-compare.sh [runs-per-workload]
 set -euo pipefail

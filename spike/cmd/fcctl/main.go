@@ -3,7 +3,7 @@
 //	fcctl boot  -kernel K -rootfs R -out DIR   cold-boot a VM, then snapshot it into DIR
 //	fcctl bench -snapshot DIR -n 20            restore DIR repeatedly and report latency
 //	fcctl run   -snapshot DIR -- <command>     restore DIR and run one command
-//	fcctl conc  -snapshot DIR -n 50            restore n sandboxes in parallel, keep them running
+//	fcctl conc  -snapshot DIR -n 50            restore n Labs in parallel, keep them running
 package main
 
 import (
@@ -95,7 +95,7 @@ func cmdBoot(args []string) error {
 
 	bootArgs := "console=ttyS0 reboot=k panic=1 pci=off quiet loglevel=1 ro init=/usr/local/bin/envd"
 	if *withNet {
-		// Kernel IP autoconfig; every sandbox lives in its own network
+		// Kernel IP autoconfig; every Lab lives in its own network
 		// namespace, so all of them can reuse the same tap0 and addresses.
 		bootArgs += " ip=172.16.0.2::172.16.0.1:255.255.255.252::eth0:off"
 	}
@@ -267,14 +267,14 @@ func cmdBench(args []string) error {
 	return nil
 }
 
-// cmdConc restores n sandboxes at the same time, keeps them all running, and
-// reports start-up latency under contention plus host memory per sandbox.
+// cmdConc restores n Labs at the same time, keeps them all running, and
+// reports start-up latency under contention plus host memory per Lab.
 func cmdConc(args []string) error {
 	fs := flag.NewFlagSet("conc", flag.ExitOnError)
 	fcBin := fs.String("fc", ".build/bin/firecracker", "firecracker binary")
 	snap := fs.String("snapshot", ".build/snapshot", "snapshot directory")
-	n := fs.Int("n", 50, "sandboxes to restore in parallel")
-	cmd := fs.String("cmd", "echo ok", "command each sandbox runs (the workload)")
+	n := fs.Int("n", 50, "Labs to restore in parallel")
+	cmd := fs.String("cmd", "echo ok", "command each Lab runs (the workload)")
 	fs.Parse(args)
 
 	dir, err := filepath.Abs(*snap)
@@ -314,7 +314,7 @@ func cmdConc(args []string) error {
 	}
 	wg.Wait()
 	wall := time.Since(start)
-	memAfter, _ := memAvailable() // all sandboxes are still running here
+	memAfter, _ := memAvailable() // all Labs are still running here
 
 	var ready []time.Duration
 	var firstErr error
@@ -331,7 +331,7 @@ func cmdConc(args []string) error {
 		ready = append(ready, r.ready)
 	}
 
-	fmt.Printf("%d sandboxes restored in parallel: %d ok, %d failed, wall time %s\n\n",
+	fmt.Printf("%d Labs restored in parallel: %d ok, %d failed, wall time %s\n\n",
 		*n, len(ready), *n-len(ready), ms(wall))
 	if len(ready) > 0 {
 		sort.Slice(ready, func(i, j int) bool { return ready[i] < ready[j] })
@@ -339,7 +339,7 @@ func cmdConc(args []string) error {
 		fmt.Printf("%-34s %8s %8s %8s %8s\n", "restore -> command result", ms(ready[0]),
 			ms(pct(ready, 0.50)), ms(pct(ready, 0.95)), ms(ready[len(ready)-1]))
 		used := memBefore - memAfter
-		fmt.Printf("\nhost memory used by %d running sandboxes: %d MiB (%.1f MiB each)\n",
+		fmt.Printf("\nhost memory used by %d running Labs: %d MiB (%.1f MiB each)\n",
 			len(ready), used>>20, float64(used>>10)/1024/float64(len(ready)))
 	}
 	if firstErr != nil {

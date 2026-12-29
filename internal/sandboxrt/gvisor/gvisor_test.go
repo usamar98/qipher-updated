@@ -90,13 +90,13 @@ func stdoutOf(t *testing.T, resp *http.Response) string {
 		case "result":
 			b.WriteString(ev.Text)
 		case "error":
-			t.Errorf("sandbox error: %s: %s", ev.Name, ev.Value)
+			t.Errorf("Lab error: %s: %s", ev.Name, ev.Value)
 		}
 	}
 	return b.String()
 }
 
-// ptyRun runs cmd on a terminal (90x30) inside the sandbox and returns what
+// ptyRun runs cmd on a terminal (90x30) inside the Lab and returns what
 // the terminal showed.
 func ptyRun(t *testing.T, c *http.Client, cmd string) string {
 	t.Helper()
@@ -145,7 +145,7 @@ func TestSandboxLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("sandbox ready in %s", time.Since(start).Round(time.Millisecond))
+	t.Logf("Lab ready in %s", time.Since(start).Round(time.Millisecond))
 	defer inst.Stop(ctx)
 
 	c := sandboxrt.HTTPClient(inst)
@@ -168,9 +168,9 @@ func TestSandboxLifecycle(t *testing.T) {
 		t.Errorf("code result = %q, want 6", got)
 	}
 
-	// A web server inside the sandbox, reached through envd's port proxy.
+	// A web server inside the Lab, reached through envd's port proxy.
 	call(t, c, "PUT", "/files?path=www/index.html", "hello from the sandbox")
-	go func() { // runs until the sandbox stops; errors surface via the checks below
+	go func() { // runs until the Lab stops; errors surface via the checks below
 		req, _ := http.NewRequest("POST", "http://envd/process/run",
 			strings.NewReader(`{"cmd":"cd www && exec python3 -m http.server 8000","timeout_ms":20000}`))
 		req.Header.Set("X-Access-Token", "tok")
@@ -197,6 +197,6 @@ func TestSandboxLifecycle(t *testing.T) {
 		t.Errorf("stop: %v", err)
 	}
 	if _, err := inst.Dial(ctx); err == nil {
-		t.Error("sandbox still reachable after Stop")
+		t.Error("Lab still reachable after Stop")
 	}
 }

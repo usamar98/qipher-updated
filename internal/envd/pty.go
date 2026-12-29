@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	// maxPTYs bounds live terminal sessions per sandbox.
+	// maxPTYs bounds live terminal sessions per Lab.
 	maxPTYs = 4
 	// ptyReplayBytes of recent output are replayed to a viewer that
 	// (re)attaches, so a reloaded browser tab shows the screen again.
@@ -67,7 +67,7 @@ func (m *ptyManager) get(id string) *ptySession {
 	return m.sessions[id]
 }
 
-var errTooManyPTYs = errors.New("too many terminal sessions in this sandbox")
+var errTooManyPTYs = errors.New("too many terminal sessions in this Lab")
 
 // start launches cmd on a new pseudo-terminal.
 func (m *ptyManager) start(cmd *exec.Cmd, cols, rows uint16) (*ptySession, error) {

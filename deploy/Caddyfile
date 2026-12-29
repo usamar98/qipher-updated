@@ -1,7 +1,7 @@
 # TLS front end for sandboxd. Serves the API on https://<domain> and preview
-# URLs on https://<port>-<sandbox-id>.<domain>. Certificates are issued on
+# URLs on https://<port>-<lab-id>.<domain>. Certificates are issued on
 # demand, but only for hosts sandboxd approves (the domain itself and
-# preview hosts of sandboxes that exist), so nobody can make Caddy request
+# preview hosts of Labs that exist), so nobody can make Caddy request
 # certificates for arbitrary names.
 {
 	on_demand_tls {

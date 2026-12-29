@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rootless networking check. Every sandbox gets its own user + network
+# Rootless networking check. Every Lab gets its own user + network
 # namespace with an identical tap0, which is the production layout (minus the
 # jailer, which needs real root). A snapshot taken in one namespace must
 # restore with working networking in a brand-new one.

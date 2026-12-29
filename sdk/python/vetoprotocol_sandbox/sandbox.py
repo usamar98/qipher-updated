@@ -230,7 +230,7 @@ class ProcessInfo:
 
 class CommandHandle:
     """A command running in the background. It keeps running when this
-    program exits; reconnect with sandbox.commands.connect(pid)."""
+    program exits; reconnect with lab.commands.connect(pid)."""
 
     def __init__(self, sandbox: "Sandbox", pid: int):
         self._sbx = sandbox
@@ -284,7 +284,7 @@ class Commands:
 
         With background=True it returns a CommandHandle at once; the command
         keeps running (servers, watchers, long jobs) until it exits, is
-        killed, hits `timeout` or the sandbox ends. Pass the callbacks to
+        killed, hits `timeout` or the Lab ends. Pass the callbacks to
         handle.wait() instead."""
         body = {"cmd": cmd, "cwd": cwd or "", "env": envs or {}, "timeout_ms": int((timeout or 0) * 1000)}
         if background:
@@ -293,7 +293,7 @@ class Commands:
         return _collect(self._sbx._client.stream(self._sbx._envd("/process/run"), body, timeout), on_stdout, on_stderr)
 
     def list(self) -> list:
-        """Background commands in this sandbox, running and recently finished."""
+        """Background commands in this Lab, running and recently finished."""
         return [
             ProcessInfo(p["pid"], p["cmd"], p["started_at"], p["exited"], p.get("exit_code"), p.get("error", ""))
             for p in self._sbx._client.json("GET", self._sbx._envd("/process"))
@@ -445,7 +445,7 @@ class Files:
 
 
 class PtyHandle:
-    """An interactive terminal in the sandbox. Output is delivered to the
+    """An interactive terminal in the Lab. Output is delivered to the
     on_data callback (raw bytes) from a background thread."""
 
     def __init__(self, sandbox: "Sandbox", info: dict, on_data: Optional[Callable[[bytes], None]]):
@@ -527,7 +527,7 @@ class Pty:
         envs: Optional[dict] = None,
     ) -> PtyHandle:
         """Start a terminal running `cmd` (default: a login shell). At most 4
-        terminals can be open per sandbox."""
+        terminals can be open per Lab."""
         body = {"cols": cols, "rows": rows, "cmd": cmd or "", "cwd": cwd or "", "env": envs or {}}
         return PtyHandle(self._sbx, self._sbx._client.json("POST", self._sbx._envd("/pty"), body), on_data)
 
@@ -544,7 +544,7 @@ class Pty:
 
 
 class Sandbox:
-    """A running sandbox. Create one with Sandbox.create(); use it as a
+    """A running Lab. Use the object returned by create() as a
     context manager to kill it automatically."""
 
     def __init__(self, info: dict, client: _Client):
@@ -575,7 +575,7 @@ class Sandbox:
         api_key: Optional[str] = None,
         api_url: Optional[str] = None,
     ) -> "Sandbox":
-        """Start a new sandbox. timeout is its lifetime in seconds."""
+        """Start a new Lab. timeout is its lifetime in seconds."""
         client = cls._make_client(api_key, api_url)
         body = {"template": template or "", "timeout": timeout, "metadata": metadata or {}, "env_vars": envs or {}}
         return cls(client.json("POST", "/sandboxes", body, timeout=120), client)
@@ -601,7 +601,7 @@ class Sandbox:
         on_stderr: OutputHandler = None,
         on_result: Optional[Callable[[Result], None]] = None,
     ) -> Execution:
-        """Run Python in the sandbox's persistent kernel: variables and
+        """Run Python in the Lab's persistent kernel: variables and
         imports survive between calls, like notebook cells."""
         body = {"code": code, "timeout_ms": int((timeout or 0) * 1000)}
         execution = Execution()
@@ -629,7 +629,7 @@ class Sandbox:
         self._client.json("POST", self._envd("/code/restart"))
 
     def get_host(self, port: int) -> str:
-        """Public host name for a port inside the sandbox: <port>-<id>.<domain>."""
+        """Public host name for a port inside the Lab: <port>-<id>.<domain>."""
         domain = urllib.parse.urlparse(self._client.api_url).hostname
         return f"{port}-{self.sandbox_id}.{domain}"
 
@@ -638,7 +638,7 @@ class Sandbox:
         return f"{scheme}://{self.get_host(port)}"
 
     def set_timeout(self, seconds: int) -> None:
-        """Reset the sandbox's remaining lifetime to `seconds` from now."""
+        """Reset the Lab's remaining lifetime to `seconds` from now."""
         info = self._client.json("POST", f"/sandboxes/{self.sandbox_id}/timeout", {"timeout": seconds})
         self.expires_at = info["expires_at"]
 

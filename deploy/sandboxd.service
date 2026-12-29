@@ -1,15 +1,15 @@
 [Unit]
-Description=Sandbox platform control plane (sandboxd)
+Description=Qipher Lab control plane (sandboxd)
 After=network-online.target
 Wants=network-online.target
 
 [Service]
-# Runs as root: runsc needs it for namespaces, cgroups and sandbox networking.
+# Runs as root: runsc needs it for namespaces, cgroups and Lab networking.
 EnvironmentFile=/etc/sandboxd/sandboxd.env
 ExecStart=/usr/local/bin/sandboxd
 Restart=on-failure
 RestartSec=2
-# sandboxd destroys its sandboxes on SIGTERM; leftovers are cleaned at start.
+# sandboxd destroys its Labs on SIGTERM; leftovers are cleaned at start.
 KillSignal=SIGTERM
 TimeoutStopSec=60
 LimitNOFILE=65536

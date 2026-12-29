@@ -1,4 +1,4 @@
-// Command envd is the in-sandbox agent. It is PID 1 in Firecracker VMs and
+// Command envd is the Lab agent. It is PID 1 in Firecracker VMs and
 // the container entrypoint under gVisor.
 package main
 

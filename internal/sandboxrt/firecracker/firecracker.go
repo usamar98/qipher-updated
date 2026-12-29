@@ -1,14 +1,14 @@
-// Package firecracker runs sandboxes as Firecracker microVMs restored from
+// Package firecracker runs Labs as Firecracker microVMs restored from
 // per-template memory snapshots. It needs KVM (bare metal or nested
 // virtualization) and gives hardware-level isolation.
 //
-// Each template is booted once and snapshotted. A sandbox is a fresh
+// Each template is booted once and snapshotted. A Lab is a fresh
 // Firecracker process that loads that snapshot in its own directory: the VM
 // config stores relative paths (disk "rootfs.ext4", vsock "v.sock"), so every
-// sandbox resolves them to its private disk copy and socket. Disk copies use
+// Lab resolves them to its private disk copy and socket. Disk copies use
 // reflinks where the filesystem supports them (XFS, btrfs).
 //
-// Not yet supported: networking (vsock only) and per-sandbox CPU/memory
+// Not yet supported: networking (vsock only) and per-Lab CPU/memory
 // sizes (fixed when the snapshot is taken).
 package firecracker
 
@@ -197,12 +197,12 @@ func (r *Runtime) Create(ctx context.Context, spec sandboxrt.Spec) (sandboxrt.In
 	defer cancel()
 	if err := sandboxrt.WaitReady(readyCtx, inst); err != nil {
 		_ = inst.Stop(ctx)
-		return nil, fmt.Errorf("firecracker: sandbox %s: %w", spec.ID, err)
+		return nil, fmt.Errorf("firecracker: Lab %s: %w", spec.ID, err)
 	}
 	return inst, nil
 }
 
-// Cleanup removes leftover sandbox directories. Their Firecracker processes
+// Cleanup removes leftover Lab directories. Their Firecracker processes
 // died with the previous control plane (Pdeathsig).
 func (r *Runtime) Cleanup(ctx context.Context) error {
 	dir := filepath.Join(r.cfg.DataDir, "sandboxes")

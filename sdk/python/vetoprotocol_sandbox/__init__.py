@@ -1,9 +1,9 @@
-"""Secure cloud sandboxes for AI agents.
+"""Isolated Qipher Labs for AI agents.
 
-    from vetoprotocol_sandbox import Sandbox
+    from vetoprotocol_sandbox import Sandbox as Lab
 
-    with Sandbox.create() as sbx:
-        print(sbx.run_code("1 + 1").text)
+    with Lab.create() as lab:
+        print(lab.run_code("1 + 1").text)
 """
 
 from .sandbox import (

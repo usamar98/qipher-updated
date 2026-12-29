@@ -1,7 +1,7 @@
-// Package envd is the agent that runs inside every sandbox. It exposes
+// Package envd is the agent that runs inside every Lab. It exposes
 // process, filesystem, code-execution and port-forwarding APIs over HTTP on a
 // listener private to the host (a Unix socket for gVisor, vsock for
-// Firecracker), so nothing inside the sandbox is reachable from outside
+// Firecracker), so nothing inside the Lab is reachable from outside
 // except through the control plane.
 package envd
 
@@ -15,7 +15,7 @@ import (
 	"sync"
 )
 
-// TokenHeader carries the per-sandbox access token set by /init.
+// TokenHeader carries the per-Lab access token set by /init.
 const TokenHeader = "X-Access-Token"
 
 // DefaultWorkdir is where relative paths and commands start.
@@ -77,7 +77,7 @@ type initRequest struct {
 	Prewarm     bool              `json:"prewarm"`
 }
 
-// handleInit sets the access token once. Firecracker sandboxes are restored
+// handleInit sets the access token once. Firecracker Labs are restored
 // from a shared snapshot, so the token cannot be baked in at boot.
 func (s *Server) handleInit(w http.ResponseWriter, r *http.Request) {
 	var req initRequest
@@ -123,7 +123,7 @@ func (s *Server) auth(next http.HandlerFunc) http.Handler {
 	})
 }
 
-// processEnv returns the environment for user processes: the sandbox
+// processEnv returns the environment for user processes: the Lab
 // defaults from /init, then per-request overrides.
 func (s *Server) processEnv(extra map[string]string) []string {
 	merged := map[string]string{

@@ -67,7 +67,7 @@ func output(t *testing.T, resp *http.Response) string {
 		case "result":
 			b.WriteString(ev.Text)
 		case "error":
-			t.Errorf("sandbox error: %s: %s", ev.Name, ev.Value)
+			t.Errorf("Lab error: %s: %s", ev.Name, ev.Value)
 		}
 	}
 	return b.String()
@@ -111,13 +111,13 @@ func TestSandboxLifecycle(t *testing.T) {
 	}
 	t.Logf("template snapshot built in %s", time.Since(start).Round(time.Millisecond))
 
-	for _, id := range []string{"fca", "fcb"} { // two sandboxes from one snapshot
+	for _, id := range []string{"fca", "fcb"} { // two Labs from one snapshot
 		start = time.Now()
 		inst, err := rt.Create(ctx, sandboxrt.Spec{ID: id, Template: "code-interpreter"})
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Logf("sandbox %s ready in %s", id, time.Since(start).Round(time.Millisecond))
+		t.Logf("Lab %s ready in %s", id, time.Since(start).Round(time.Millisecond))
 		defer inst.Stop(ctx)
 
 		c := sandboxrt.HTTPClient(inst)
@@ -129,7 +129,7 @@ func TestSandboxLifecycle(t *testing.T) {
 			!strings.Contains(got, "/dev/pts/") || !strings.Contains(got, "pty-ok") {
 			t.Errorf("%s: terminal output = %q", id, got)
 		}
-		// Each sandbox has its own writable disk.
+		// Each Lab has its own writable disk.
 		call(t, c, "PUT", "/files?path=whoami.txt", id+"\n")
 		if got := output(t, call(t, c, "POST", "/process/run", `{"cmd":"cat whoami.txt; ls /home/user"}`)); got != id+"\nwhoami.txt\n" {
 			t.Errorf("%s: disk contents = %q", id, got)

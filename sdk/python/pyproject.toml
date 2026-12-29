@@ -5,14 +5,14 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "vetoprotocol-sandbox"
 version = "0.4.0"
-description = "Python SDK for Qipher cloud sandboxes for AI agents"
+description = "Python SDK for running AI agents in isolated Qipher Labs"
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.9"
 dependencies = []
 authors = [{ name = "Veto Protocol" }]
-keywords = ["sandbox", "ai-agents", "code-interpreter", "llm", "gvisor", "firecracker"]
+keywords = ["qipher", "lab", "ai-agents", "code-interpreter", "llm", "gvisor", "firecracker"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -24,7 +24,7 @@ classifiers = [
 
 [project.urls]
 Homepage = "https://vetoprotocol.live"
-Dashboard = "https://sandbox.vetoprotocol.live"
+Dashboard = "https://app.qipher.xyz"
 
 [tool.setuptools]
 packages = ["vetoprotocol_sandbox"]

@@ -1,5 +1,5 @@
 // Command sandboxd is the control plane: the API that SDKs talk to. It runs
-// sandboxes through a runtime driver (gVisor today, Firecracker later).
+// Labs through a runtime driver (gVisor today, Firecracker later).
 //
 // Every flag can also be set with an environment variable, e.g. -api-keys
 // is SANDBOXD_API_KEYS (comma-separated). Prefer the variable for secrets.
@@ -31,23 +31,23 @@ func main() {
 	listen := fs.String("listen", "127.0.0.1:8080", "HTTP listen address (put Caddy in front for TLS)")
 	apiKeys := fs.String("api-keys", "", "comma-separated API keys (prefer SANDBOXD_API_KEYS)")
 	domain := fs.String("domain", "", "API domain; preview URLs are <port>-<id>.<domain>")
-	runtimeName := fs.String("runtime", "gvisor", "sandbox runtime: gvisor (no KVM needed) or firecracker (needs /dev/kvm)")
+	runtimeName := fs.String("runtime", "gvisor", "Lab runtime: gvisor (no KVM needed) or firecracker (needs /dev/kvm)")
 	fcBin := fs.String("firecracker", "/usr/local/bin/firecracker", "firecracker binary (runtime=firecracker)")
 	fcKernel := fs.String("kernel", "/usr/local/lib/sandboxd/vmlinux", "guest kernel (runtime=firecracker)")
 	dataDir := fs.String("data-dir", "/var/lib/sandboxd", "state directory")
 	templatesDir := fs.String("templates-dir", "", "templates directory (default <data-dir>/templates)")
-	envdPath := fs.String("envd", "/usr/local/lib/sandboxd/envd", "envd binary mounted into sandboxes")
+	envdPath := fs.String("envd", "/usr/local/lib/sandboxd/envd", "envd binary mounted into Labs")
 	runsc := fs.String("runsc", "/usr/local/bin/runsc", "runsc binary")
 	platform := fs.String("platform", "systrap", "gVisor platform: systrap (no KVM) or kvm")
-	network := fs.String("network", "none", "sandbox network: none, isolated (internet via NAT; root) or host (development only)")
+	network := fs.String("network", "none", "Lab network: none, isolated (internet via NAT; root) or host (development only)")
 	netHelper := fs.String("net-helper", "/usr/local/lib/sandboxd/sandbox-net", "script that sets up isolated networking")
-	dns := fs.String("dns", "1.1.1.1,8.8.8.8", "comma-separated DNS servers for sandboxes")
+	dns := fs.String("dns", "1.1.1.1,8.8.8.8", "comma-separated DNS servers for Labs")
 	defaultTemplate := fs.String("default-template", "code-interpreter", "template used when none is given")
-	defaultTimeout := fs.Duration("default-timeout", 5*time.Minute, "sandbox lifetime when none is given")
-	maxTimeout := fs.Duration("max-timeout", time.Hour, "longest allowed sandbox lifetime")
-	maxSandboxes := fs.Int("max-sandboxes", 2, "maximum concurrent sandboxes")
-	vcpus := fs.Int("vcpus", 1, "vCPUs per sandbox (needs root/cgroups)")
-	memory := fs.Int("memory-mib", 1024, "memory per sandbox in MiB (needs root/cgroups)")
+	defaultTimeout := fs.Duration("default-timeout", 5*time.Minute, "Lab lifetime when none is given")
+	maxTimeout := fs.Duration("max-timeout", time.Hour, "longest allowed Lab lifetime")
+	maxSandboxes := fs.Int("max-sandboxes", 2, "maximum concurrent Labs")
+	vcpus := fs.Int("vcpus", 1, "vCPUs per Lab (needs root/cgroups)")
+	memory := fs.Int("memory-mib", 1024, "memory per Lab in MiB (needs root/cgroups)")
 	dbPath := fs.String("db", "", "web-app database (default <data-dir>/sandboxd.db); \"off\" disables the web app")
 	signupCode := fs.String("signup-code", "", "invite code required to sign up (prefer SANDBOXD_SIGNUP_CODE); empty = open signup")
 	secureCookies := fs.Bool("secure-cookies", true, "mark login cookies Secure (keep on behind HTTPS)")
@@ -102,11 +102,11 @@ func main() {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	if err := rt.Cleanup(ctx); err != nil {
-		log.Printf("sandboxd: cleanup of previous sandboxes: %v", err)
+		log.Printf("sandboxd: cleanup of previous Labs: %v", err)
 	}
 	cancel()
 	templates, _ := rt.Templates()
-	log.Printf("sandboxd: runtime %s, templates %v, max %d sandboxes", rt.Name(), templates, *maxSandboxes)
+	log.Printf("sandboxd: runtime %s, templates %v, max %d Labs", rt.Name(), templates, *maxSandboxes)
 
 	var db *store.Store
 	if *dbPath != "off" {
@@ -117,7 +117,7 @@ func main() {
 			log.Fatalf("sandboxd: %v", err)
 		}
 		defer db.Close()
-		// Sandboxes from a previous run were destroyed by Cleanup above.
+		// Labs from a previous run were destroyed by Cleanup above.
 		if err := db.EndAllOpen("restart", time.Now()); err != nil {
 			log.Printf("sandboxd: close stale usage records: %v", err)
 		}
@@ -146,7 +146,7 @@ func main() {
 	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
 	go func() {
 		<-stop
-		log.Print("sandboxd: shutting down, destroying sandboxes")
+		log.Print("sandboxd: shutting down, destroying Labs")
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		_ = httpSrv.Shutdown(ctx)

@@ -1,8 +1,8 @@
-// Package gvisor runs sandboxes as gVisor (runsc) containers. It needs no KVM,
+// Package gvisor runs Labs as gVisor (runsc) containers. It needs no KVM,
 // so it works on ordinary VPS hosts; isolation comes from gVisor's user-space
 // kernel instead of hardware virtualization.
 //
-// Each sandbox gets its own OCI bundle whose root is the shared, read-only
+// Each Lab gets its own OCI bundle whose root is the shared, read-only
 // template rootfs; writes go to an in-memory overlay (--overlay2=root:memory),
 // so templates are never modified. envd is bind-mounted from the host and
 // listens on a Unix socket that appears in a host directory (--host-uds).
@@ -37,22 +37,22 @@ const (
 type Config struct {
 	Runsc        string // runsc binary
 	StateDir     string // runsc --root
-	DataDir      string // per-sandbox bundles and sockets
+	DataDir      string // per-Lab bundles and sockets
 	TemplatesDir string // <TemplatesDir>/<name>/rootfs
-	Envd         string // envd binary on the host, mounted into every sandbox
+	Envd         string // envd binary on the host, mounted into every Lab
 	Platform     string // systrap (no KVM) or kvm
 	// Network is one of:
 	//   none      loopback only
-	//   isolated  internet egress through a per-sandbox network namespace
+	//   isolated  internet egress through a per-Lab network namespace
 	//             with NAT; private ranges and the host are blocked (root only)
 	//   host      shares the host network stack (development only)
 	Network   string
 	NetHelper string   // script that sets up/tears down isolated networking
-	DNS       []string // resolvers written to the sandbox's /etc/resolv.conf
+	DNS       []string // resolvers written to the Lab's /etc/resolv.conf
 	Rootless  bool     // development without root: no cgroups, no resource limits
 }
 
-// maxSlots bounds isolated-network sandboxes (one /30 each in 10.200.0.0/16).
+// maxSlots bounds isolated-network Labs (one /30 each in 10.200.0.0/16).
 const maxSlots = 16384
 
 // Runtime is the gVisor driver.
@@ -120,7 +120,7 @@ func (r *Runtime) freeSlot(slot int) {
 	r.mu.Unlock()
 }
 
-// netHelper runs the isolated-network script: up|down <sandbox-id> <slot>.
+// netHelper runs the isolated-network script: up|down <lab-id> <slot>.
 func (r *Runtime) netHelper(ctx context.Context, action, id string, slot int) error {
 	out, err := exec.CommandContext(ctx, r.cfg.NetHelper, action, id, strconv.Itoa(slot)).CombinedOutput()
 	if err != nil {
@@ -164,7 +164,7 @@ func (r *Runtime) runsc(ctx context.Context, args ...string) ([]byte, error) {
 	if r.cfg.Rootless {
 		global = append(global, "--rootless", "--ignore-cgroups")
 	}
-	// Output goes to a file, not a pipe: `run --detach` leaves sandbox
+	// Output goes to a file, not a pipe: `run --detach` leaves Lab
 	// processes behind that inherit stdout, so a pipe would never reach EOF.
 	f, err := os.CreateTemp("", "runsc-out-*")
 	if err != nil {
@@ -226,12 +226,12 @@ func (r *Runtime) Create(ctx context.Context, spec sandboxrt.Spec) (sandboxrt.In
 	}
 	if err := sandboxrt.WaitReady(ctx, inst); err != nil {
 		_ = inst.Stop(context.Background())
-		return nil, fmt.Errorf("gvisor: sandbox %s: %w", spec.ID, err)
+		return nil, fmt.Errorf("gvisor: Lab %s: %w", spec.ID, err)
 	}
 	return inst, nil
 }
 
-// writeNetFiles writes the sandbox's /etc/resolv.conf and /etc/hosts. Host
+// writeNetFiles writes the Lab's /etc/resolv.conf and /etc/hosts. Host
 // resolvers such as systemd-resolved (127.0.0.53) are unreachable from inside.
 func (r *Runtime) writeNetFiles(dir string) error {
 	var resolv strings.Builder
@@ -245,19 +245,19 @@ func (r *Runtime) writeNetFiles(dir string) error {
 	return os.WriteFile(filepath.Join(dir, "hosts"), []byte(hosts), 0o644)
 }
 
-// ociSpec builds the OCI runtime spec for one sandbox. netns is the path of a
+// ociSpec builds the OCI runtime spec for one Lab. netns is the path of a
 // prepared network namespace, or "" for a fresh (loopback-only) one.
 const (
-	// maxPids bounds the host threads (pids cgroup) of one sandbox. Each
+	// maxPids bounds the host threads (pids cgroup) of one Lab. Each
 	// process needs about two under systrap, and hitting the limit stops the
-	// whole sandbox. Measured on the 1-CPU server: 2048 allows ~1,000
+	// whole Lab. Measured on the 1-CPU server: 2048 allows ~1,000
 	// processes and stops a fork bomb with no visible slowdown; at 4096 the
 	// bomb stalled the server for ~5 s first.
 	maxPids = 2048
-	// cpuShares gives sandboxes a low CPU priority (cgroup v2 weight ~10,
-	// against 100 for system services): an idle host still gives a sandbox
+	// cpuShares gives Labs a low CPU priority (cgroup v2 weight ~10,
+	// against 100 for system services): an idle host still gives a Lab
 	// its full quota, but under contention sandboxd, Caddy and SSH come
-	// first, so one busy sandbox (e.g. a fork bomb) cannot stall the server.
+	// first, so one busy Lab (e.g. a fork bomb) cannot stall the server.
 	cpuShares = 256
 )
 
@@ -277,7 +277,7 @@ func (r *Runtime) ociSpec(spec sandboxrt.Spec, rootfs, dir, netns string) map[st
 		resources := map[string]any{"pids": map[string]any{"limit": maxPids}}
 		if spec.MemoryMiB > 0 {
 			// swap is memory+swap in OCI: equal to the limit means no swap,
-			// so a sandbox cannot spill past its limit into the host's swap.
+			// so a Lab cannot spill past its limit into the host's swap.
 			limit := int64(spec.MemoryMiB) << 20
 			resources["memory"] = map[string]any{"limit": limit, "swap": limit}
 		}
@@ -316,7 +316,7 @@ func (r *Runtime) ociSpec(spec sandboxrt.Spec, rootfs, dir, netns string) map[st
 }
 
 // Cleanup deletes every container in the driver's state dir and removes
-// leftover sandbox directories.
+// leftover Lab directories.
 func (r *Runtime) Cleanup(ctx context.Context) error {
 	out, err := r.runsc(ctx, "list", "--quiet")
 	if err != nil {
@@ -349,7 +349,7 @@ func (i *instance) Dial(ctx context.Context) (net.Conn, error) {
 	return d.DialContext(ctx, "unix", i.socket)
 }
 
-// Exited reports a sandbox whose gVisor kernel has stopped, e.g. killed by
+// Exited reports a Lab whose gVisor kernel has stopped, e.g. killed by
 // the host for exceeding its memory cgroup (which the cgroup records).
 func (i *instance) Exited(ctx context.Context) (bool, string) {
 	out, err := i.rt.runsc(ctx, "state", i.id)

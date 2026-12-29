@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# Isolated networking for one gVisor sandbox (runs as root, called by sandboxd).
+# Isolated networking for one gVisor Lab (runs as root, called by sandboxd).
 #
-#   sandbox-net up   <sandbox-id> <slot>
-#   sandbox-net down <sandbox-id> <slot>
+#   sandbox-net up   <lab-id> <slot>
+#   sandbox-net down <lab-id> <slot>
 #
-# Each sandbox gets a network namespace sbx-<id> joined to the host by a veth
+# Each Lab gets a network namespace sbx-<id> joined to the host by a veth
 # pair on its own /30 inside 10.200.0.0/16 (slot N -> 10.200.0.0 + 4N). gVisor
 # takes over the inside interface with its own network stack. Traffic is
-# NATed to the internet, but sandboxes cannot reach the host, each other,
+# NATed to the internet, but Labs cannot reach the host, each other,
 # private/link-local ranges (incl. cloud metadata), or SMTP.
 set -euo pipefail
 
 action="${1:?usage: sandbox-net up|down <id> <slot>}"
-id="${2:?missing sandbox id}"
+id="${2:?missing Lab ID}"
 slot="${3:?missing slot}"
-[[ "$id" =~ ^[a-z0-9]+$ ]] || { echo "bad sandbox id" >&2; exit 2; }
+[[ "$id" =~ ^[a-z0-9]+$ ]] || { echo "bad Lab ID" >&2; exit 2; }
 [[ "$slot" =~ ^[0-9]+$ && "$slot" -lt 16384 ]] || { echo "bad slot" >&2; exit 2; }
 
 POOL=10.200.0.0/16
@@ -43,7 +43,7 @@ ensure_rules() {
   iptables -C FORWARD -s "$POOL" -j SBX-EGRESS 2>/dev/null || iptables -I FORWARD -s "$POOL" -j SBX-EGRESS
   iptables -C FORWARD -d "$POOL" -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null \
     || iptables -I FORWARD -d "$POOL" -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
-  # Sandboxes may not open connections to the host itself (sandboxd, SSH, ...).
+  # Labs may not open connections to the host itself (sandboxd, SSH, ...).
   iptables -C INPUT -s "$POOL" -m conntrack --ctstate NEW -j DROP 2>/dev/null \
     || iptables -I INPUT -s "$POOL" -m conntrack --ctstate NEW -j DROP
 }

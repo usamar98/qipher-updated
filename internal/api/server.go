@@ -1,6 +1,6 @@
 // Package api is the control plane: it authenticates API keys, creates and
-// destroys sandboxes through a sandboxrt.Runtime, enforces timeouts and
-// limits, and proxies SDK traffic and preview URLs to envd in each sandbox.
+// destroys Labs through a sandboxrt.Runtime, enforces timeouts and
+// limits, and proxies SDK traffic and preview URLs to envd in each Lab.
 package api
 
 import (
@@ -33,14 +33,14 @@ type Config struct {
 	APIKeys         []string      // accepted API keys (held only as SHA-256 hashes)
 	Domain          string        // preview domain: <port>-<id>.<Domain>
 	DefaultTemplate string        // used when a request names no template
-	DefaultTimeout  time.Duration // sandbox lifetime when a request gives none
+	DefaultTimeout  time.Duration // Lab lifetime when a request gives none
 	MaxTimeout      time.Duration
 	MaxSandboxes    int // running + starting
 	VCPUs           int
 	MemoryMiB       int
-	ReapInterval    time.Duration // how often expired sandboxes are destroyed
+	ReapInterval    time.Duration // how often expired Labs are destroyed
 
-	// Web app (dashboard + playground). Without a Store only the API keys
+	// Web app (dashboard + Workspace). Without a Store only the API keys
 	// above work and the web app is disabled.
 	Store         *store.Store
 	SignupCode    string        // required to sign up; empty means signup is open
@@ -66,7 +66,7 @@ type Server struct {
 
 type sandbox struct {
 	ID        string
-	Owner     int64 // user ID; 0 for sandboxes created with an admin (env) key
+	Owner     int64 // user ID; 0 for Labs created with an admin (env) key
 	Template  string
 	Metadata  map[string]string
 	CreatedAt time.Time
@@ -77,7 +77,7 @@ type sandbox struct {
 	envd  *http.Client
 }
 
-// sandboxView is the public JSON form of a sandbox.
+// sandboxView is the public JSON form of a Lab.
 type sandboxView struct {
 	ID        string            `json:"sandbox_id"`
 	Template  string            `json:"template"`
@@ -127,7 +127,7 @@ func New(cfg Config, rt sandboxrt.Runtime) *Server {
 	return s
 }
 
-// ServeHTTP routes preview hosts (<port>-<id>.<domain>) to the sandbox and
+// ServeHTTP routes preview hosts (<port>-<id>.<domain>) to the Lab and
 // everything else to the API.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if port, id, ok := s.parsePreviewHost(r.Host); ok {
@@ -137,7 +137,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mux.ServeHTTP(w, r)
 }
 
-// Close stops the reaper and destroys every sandbox.
+// Close stops the reaper and destroys every Lab.
 func (s *Server) Close() {
 	s.stopReaper()
 	s.mu.Lock()
@@ -155,7 +155,7 @@ func (s *Server) Close() {
 // principal is the authenticated caller.
 type principal struct {
 	userID int64
-	admin  bool // configured (env) API key: sees every sandbox
+	admin  bool // configured (env) API key: sees every Lab
 }
 
 type principalKey struct{}
@@ -207,13 +207,13 @@ func (s *Server) auth(next http.HandlerFunc) http.Handler {
 
 type sandboxHandler func(http.ResponseWriter, *http.Request, *sandbox)
 
-// withSandbox loads the sandbox in the path. Other users' sandboxes are
+// withSandbox loads the Lab in the path. Other users' Labs are
 // reported as not found.
 func (s *Server) withSandbox(next sandboxHandler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		sb := s.lookup(r.PathValue("id"))
 		if p := callerOf(r); sb == nil || (!p.admin && sb.Owner != p.userID) {
-			writeError(w, http.StatusNotFound, "sandbox not found")
+			writeError(w, http.StatusNotFound, "Lab not found")
 			return
 		}
 		next(w, r, sb)
@@ -262,7 +262,7 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	if len(s.sandboxes)+s.starting >= s.cfg.MaxSandboxes {
 		s.mu.Unlock()
-		writeError(w, http.StatusTooManyRequests, fmt.Sprintf("sandbox limit reached (%d); kill one first", s.cfg.MaxSandboxes))
+		writeError(w, http.StatusTooManyRequests, fmt.Sprintf("Lab limit reached (%d). Stop a Lab first.", s.cfg.MaxSandboxes))
 		return
 	}
 	s.starting++
@@ -287,7 +287,7 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		log.Printf("sandboxd: create %s: %v", sb.ID, err)
-		writeError(w, http.StatusInternalServerError, "failed to start sandbox")
+		writeError(w, http.StatusInternalServerError, "Could not start the Lab.")
 		return
 	}
 	sb.inst = inst
@@ -295,7 +295,7 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 	if err := s.initEnvd(r.Context(), sb, req.EnvVars); err != nil {
 		log.Printf("sandboxd: init %s: %v", sb.ID, err)
 		s.destroy(sb, "init failed")
-		writeError(w, http.StatusInternalServerError, "failed to initialize sandbox")
+		writeError(w, http.StatusInternalServerError, "Could not initialize the Lab.")
 		return
 	}
 
@@ -395,7 +395,7 @@ func (s *Server) handleTimeout(w http.ResponseWriter, r *http.Request, sb *sandb
 }
 
 // handleEnvdProxy forwards /sandboxes/{id}/envd/<path> to envd, adding the
-// sandbox's access token so clients only ever need their API key.
+// Lab's access token so clients only ever need their API key.
 func (s *Server) handleEnvdProxy(w http.ResponseWriter, r *http.Request, sb *sandbox) {
 	s.proxy(sb, "/"+r.PathValue("path")).ServeHTTP(w, r)
 }
@@ -418,7 +418,7 @@ func (s *Server) proxy(sb *sandbox, path string) *httputil.ReverseProxy {
 				writeError(w, http.StatusGone, s.stoppedMessage(reason))
 				return
 			}
-			writeError(w, http.StatusBadGateway, "sandbox is not reachable")
+			writeError(w, http.StatusBadGateway, "Lab is not reachable")
 		},
 	}
 }
@@ -445,18 +445,18 @@ func (s *Server) parsePreviewHost(host string) (port, id string, ok bool) {
 }
 
 // handlePreview serves a public preview URL by forwarding to the port inside
-// the sandbox. Like E2B, preview URLs need no API key.
+// the Lab. Like E2B, preview URLs need no API key.
 func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request, port, id string) {
 	sb := s.lookup(id)
 	if sb == nil {
-		writeError(w, http.StatusNotFound, "sandbox not found")
+		writeError(w, http.StatusNotFound, "Lab not found")
 		return
 	}
 	s.proxy(sb, "/port/"+port+r.URL.Path).ServeHTTP(w, r)
 }
 
 // handleTLSAsk lets Caddy's on-demand TLS issue certificates only for the
-// API domain and for preview hosts of sandboxes that exist.
+// API domain and for preview hosts of Labs that exist.
 func (s *Server) handleTLSAsk(w http.ResponseWriter, r *http.Request) {
 	domain := r.URL.Query().Get("domain")
 	if domain == s.cfg.Domain {
@@ -470,7 +470,7 @@ func (s *Server) handleTLSAsk(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotFound)
 }
 
-// exitCheckEvery is how many reap ticks pass between checks for sandboxes
+// exitCheckEvery is how many reap ticks pass between checks for Labs
 // that stopped on their own (each check may run a runtime command).
 const exitCheckEvery = 5
 
@@ -533,12 +533,12 @@ func (s *Server) checkExited(sb *sandbox) (string, bool) {
 
 func (s *Server) stoppedMessage(reason string) string {
 	if reason == sandboxrt.ReasonOutOfMemory && s.cfg.MemoryMiB > 0 {
-		return fmt.Sprintf("the sandbox stopped: it ran out of memory (limit %d MiB, which includes files written to its disk)", s.cfg.MemoryMiB)
+		return fmt.Sprintf("The Lab stopped because it ran out of memory (limit %d MiB, which includes files written to its disk).", s.cfg.MemoryMiB)
 	}
 	if reason == sandboxrt.ReasonTooManyProcesses {
-		return "the sandbox stopped: it started too many processes (about 1,000 at once is the limit)"
+		return "The Lab stopped because it started too many processes. The limit is about 1,000 at once."
 	}
-	return "the sandbox stopped: " + reason
+	return "The Lab stopped (" + reason + ")."
 }
 
 func (s *Server) destroy(sb *sandbox, reason string) {
@@ -557,7 +557,7 @@ func (s *Server) destroy(sb *sandbox, reason string) {
 	log.Printf("sandboxd: stopped %s (%s)", sb.ID, reason)
 }
 
-// newID returns a short, DNS-safe sandbox ID (lowercase base32, 60 bits).
+// newID returns a short, DNS-safe Lab ID (lowercase base32, 60 bits).
 func newID() string {
 	b := make([]byte, 8)
 	_, _ = rand.Read(b)

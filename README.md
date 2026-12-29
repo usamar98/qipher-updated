@@ -1,16 +1,18 @@
 # Qipher
 
-Qipher gives AI agents isolated Linux sandboxes. Through the dashboard or API, you can run commands and Python code, work with files, and preview web apps. Each sandbox is destroyed when it is killed or its timeout ends. The Python SDK keeps its published package and import names.
+Qipher gives each AI agent an isolated Linux Lab. Open the Workspace or use the API to run commands and Python code, manage files and preview web apps. Qipher deletes each Lab when you stop it or its time runs out.
+
+The examples import the published Python SDK class as `Lab`. Existing API paths, response fields and environment variables keep their original names so existing clients continue to work.
 
 ```python
-from vetoprotocol_sandbox import Sandbox
+from vetoprotocol_sandbox import Sandbox as Lab
 
-with Sandbox.create("code-interpreter", timeout=300) as sbx:   # ready in ~50 ms
-    sbx.files.write("data.csv", "x\n1\n2\n3\n")
-    ex = sbx.run_code("import pandas as pd\ndf = pd.read_csv('data.csv')\nint(df.x.sum())")
+with Lab.create("code-interpreter", timeout=300) as lab:
+    lab.files.write("data.csv", "x\n1\n2\n3\n")
+    ex = lab.run_code("import pandas as pd\ndf = pd.read_csv('data.csv')\nint(df.x.sum())")
     print(ex.text)                                   # 6
-    print(sbx.commands.run("python3 --version").stdout)
-    print(sbx.get_url(3000))                         # https://3000-<id>.<domain>
+    print(lab.commands.run("python3 --version").stdout)
+    print(lab.get_url(3000))                         # https://3000-<id>.<domain>
 ```
 
 ## Web app
@@ -18,24 +20,25 @@ with Sandbox.create("code-interpreter", timeout=300) as sbx:   # ready in ~50 ms
 `sandboxd` serves the Qipher dashboard at `https://<domain>/`. The logo and fonts are bundled locally.
 
 - **Accounts** use MetaMask (Sign-In with Ethereum) in the dashboard. Email and password forms are temporarily hidden. The existing credential endpoints and sessions remain available. Set `SANDBOXD_SIGNUP_CODE` to require an invitation for new accounts. Qipher warns about account recovery before connecting a wallet.
-- **Overview:** running sandboxes, usage for the last 30 days, and a quickstart.
-- **Playground:** start a sandbox in the browser and use it through four tabs:
-  - **Python:** live output, charts and tables.
-  - **Terminal:** a full interactive terminal (xterm.js): `top`, `vim`, a Python REPL and Ctrl+C all work, and the shell keeps running if you leave the tab or reload.
-  - **Files:** browse, edit and upload; the list updates live when files change.
-  - **Preview:** run a web server (or any long command) in the background, follow its output, kill it, and open its public URL.
-- **Sandboxes:** running sandboxes and history, with kill.
-- **API keys:** create and revoke per-user keys for the SDK.
-- **Docs:** an SDK cheat sheet.
+- **Overview** shows active Labs, usage for the last 30 days and a Python quickstart.
+- **Workspace** lets you start a Lab in the browser and work across four tabs.
+  - **Python** shows live output, charts and tables.
+  - **Terminal** runs an interactive shell that stays open when you switch tabs or reload.
+  - **Files** lets you browse, edit and upload files. The list updates as files change.
+  - **Preview** runs background commands and shows their output and public URLs.
+- **Lab** lists your active Labs and history. You can reopen or stop a running Lab here.
+- **API keys** lets you create and revoke keys for the SDK.
+- **Tools** is locked and unavailable.
+- **Docs** contains the Python SDK reference. You can also open it before signing in.
 
 Data lives in SQLite (`/var/lib/sandboxd/sandboxd.db`):
 - **Secrets:** passwords are bcrypt hashes; session tokens and API keys are SHA-256 hashes.
-- **Ownership:** each user sees only their own sandboxes. The admin key from `SANDBOXD_API_KEYS` sees all of them.
+- **Ownership:** each user sees only their own Labs. The admin key from `SANDBOXD_API_KEYS` sees all of them.
 
 Browser security:
 - **Cookie:** the session cookie is HttpOnly, host-only and SameSite=Lax, so preview subdomains never receive it.
 - **CSRF:** state-changing cookie requests need an `X-Requested-With` header.
-- **Untrusted output:** a strict CSP is in place, and sandbox output is rendered as text or inside script-less sandboxed iframes.
+- **Untrusted output:** a strict CSP is in place, and Lab output is rendered as text or inside script-less sandboxed iframes.
 
 ## How it works
 
@@ -47,25 +50,25 @@ SDK ──HTTPS──▶ Caddy (TLS) ──▶ sandboxd (control plane)
                            ├─ gVisor       ← demo / any VPS, no KVM needed
                            └─ Firecracker  ← later, on servers with KVM
                                   ▼
-                       sandbox ─ envd (agent inside: commands, files,
-                                       Python kernel, port proxy)
+                        Lab ─ envd (commands, files, Python kernel,
+                                    port proxy)
 ```
 
 | Component | Path | Role |
 |---|---|---|
-| sandboxd | `cmd/sandboxd`, `internal/api` | REST API, auth, sandbox lifecycle, proxy to envd, preview URLs `<port>-<id>.<domain>` |
-| envd | `cmd/envd`, `internal/envd` | Agent inside each sandbox: `/process/run` (streamed), `/process/start` + `/process*` (background commands), `/pty*` (interactive terminals), `/files*` (including `/files/watch`, change events), `/code/run` (persistent Python kernel), `/port/{port}/…` |
+| sandboxd | `cmd/sandboxd`, `internal/api` | REST API, auth, Lab lifecycle, proxy to envd, preview URLs `<port>-<id>.<domain>` |
+| envd | `cmd/envd`, `internal/envd` | Agent inside each Lab for `/process/run` (streamed), `/process/start` + `/process*` (background commands), `/pty*` (interactive terminals), `/files*` (including `/files/watch`, change events), `/code/run` (persistent Python kernel), `/port/{port}/…` |
 | runtime layer | `internal/sandboxrt` | Interface between the two; `gvisor/` is the current driver |
-| templates | `templates/<name>/Dockerfile` | Sandbox images (`base`, `code-interpreter`), built with `scripts/build-template.sh` |
+| templates | `templates/<name>/Dockerfile` | Lab images (`base`, `code-interpreter`), built with `scripts/build-template.sh` |
 | Python SDK | `sdk/python` | Standard library only |
 | deployment | `deploy/` | `install.sh`, systemd unit, Caddyfile, `sandbox-net.sh` (isolated networking) |
 | spike | `spike/` | Phase 0 research: Firecracker and gVisor measurements, `REPORT.md`, `GVISOR.md` |
 
 **Security model (gVisor):**
-- **Kernel isolation:** each sandbox runs on gVisor's user-space kernel.
-- **Disk:** the root disk is a shared read-only template plus an in-memory overlay per sandbox.
-- **Access:** envd is reachable only through a host-only Unix socket with a per-sandbox token, and clients only ever hold an API key.
-- **Network:** with `SANDBOXD_NETWORK=isolated`, each sandbox gets its own network namespace with NAT to the internet. Sandboxes cannot reach the host, each other, private or metadata ranges, or SMTP.
+- **Kernel isolation:** each Lab runs on gVisor's user-space kernel.
+- **Disk:** the root disk is a shared read-only template plus an in-memory overlay per Lab.
+- **Access:** envd is reachable only through a host-only Unix socket with a separate token for each Lab, and clients only ever hold an API key.
+- **Network:** with `SANDBOXD_NETWORK=isolated`, each Lab gets its own network namespace with NAT to the internet. Labs cannot reach the host, each other, private or metadata ranges, or SMTP.
 
 ## API
 
@@ -79,7 +82,7 @@ SDK endpoints need `X-API-Key: <key>`: a user's key from the web app, or the adm
 | POST | `/sandboxes/{id}/timeout` | `{"timeout": seconds}` resets the remaining lifetime |
 | GET | `/templates` | available templates |
 | * | `/sandboxes/{id}/envd/...` | envd API (process, terminals, files, code) |
-| any | `https://<port>-<id>.<domain>/…` | public preview URL for a port inside the sandbox |
+| any | `https://<port>-<id>.<domain>/…` | public preview URL for a port inside the Lab |
 
 ## Development
 
@@ -99,7 +102,7 @@ Qipher's [production dashboard](https://app.qipher.xyz/) and [Vercel alias](http
 
 Previews and other projects default to Overview and Docs with sign-in disabled. To connect a different backend, deploy `sandboxd` on Linux as described below, then check `/health` and `/api/config` on its HTTPS origin. Set **SANDBOX_API_URL** in Vercel to that origin and redeploy. Use only a server you trust to handle session cookies and API requests. Leave API keys out of the build.
 
-Vercel forwards API requests to the Linux host, which runs the sandboxes, stores SQLite data and serves wildcard previews. Qipher's VPS imports [the production Caddy rules](deploy/qipher-hostinger.caddy) from `/etc/caddy/sandboxd-qipher.caddy`. For both wallet endpoints, these rules map each approved HTTPS origin to its exact dashboard host. Each challenge can be verified only on the host that issued it. The browser checks the domain, URI and account before requesting a signature.
+Vercel forwards API requests to the Linux host, which runs the Labs, stores SQLite data and serves wildcard previews. Qipher's VPS imports [the production Caddy rules](deploy/qipher-hostinger.caddy) from `/etc/caddy/sandboxd-qipher.caddy`. For both wallet endpoints, these rules map each approved HTTPS origin to its exact dashboard host. Each challenge can be verified only on the host that issued it. The browser checks the domain, URI and account before requesting a signature.
 
 When adding a dashboard domain, update the production hosts in `scripts/build-vercel.mjs` and the matching Caddy rules for both `/auth/wallet/nonce` and `/auth/wallet/verify`. Install the rules on the VPS, validate the Caddy configuration and reload it before deploying the frontend. Check that the sign-in message names the domain open in the browser.
 
@@ -107,7 +110,7 @@ Deploying to Vercel updates the frontend. For changes to the Go service or its e
 
 ## Deploying to a VPS (Hostinger or any Ubuntu 24.04 / Debian 12+ server)
 
-1. **DNS:** point `sandbox.example.com` and `*.sandbox.example.com` at the server.
+1. **DNS:** point `lab.example.com` and `*.lab.example.com` at the server.
 2. **Build and copy the release:**
    ```bash
    make dist
@@ -116,13 +119,13 @@ Deploying to Vercel updates the frontend. For changes to the Go service or its e
 3. **On the server:**
    ```bash
    tar xzf sandbox-platform-*.tar.gz && cd sandbox-platform-*/
-   sudo ./deploy/install.sh --domain sandbox.example.com
+   sudo ./deploy/install.sh --domain lab.example.com
    grep SANDBOXD_API_KEYS /etc/sandboxd/sandboxd.env      # the API key
    ```
 4. **From your machine:**
    ```bash
    pip install vetoprotocol-sandbox
-   SANDBOX_API_URL=https://sandbox.example.com SANDBOX_API_KEY=<key> \
+   SANDBOX_API_URL=https://lab.example.com SANDBOX_API_KEY=<key> \
      python -m unittest discover -s sdk/python/tests -v
    ```
 
@@ -143,7 +146,7 @@ SANDBOXD_KERNEL=/usr/local/lib/sandboxd/vmlinux sandboxd ...
 
 How it behaves:
 - **Snapshots:** each template is booted once and snapshotted (~0.7 s). Snapshots rebuild automatically when the image changes.
-- **Speed:** sandboxes restore in ~150 ms, each with a private disk copy (instant reflinks on XFS/btrfs).
-- **Not yet built for Firecracker:** sandbox internet access (TAP + NAT), and choosing CPU/memory per sandbox (they are fixed per snapshot).
+- **Speed:** Labs restore in ~150 ms, each with a private disk copy (instant reflinks on XFS/btrfs).
+- **Not yet built for Firecracker:** Lab internet access (TAP + NAT), and choosing CPU/memory per Lab (they are fixed per snapshot).
 
 Data directories must be short (Unix socket paths are limited to 108 bytes); sandboxd checks this at startup.

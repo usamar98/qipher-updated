@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Build a sandbox template from templates/<name>/Dockerfile into
+# Build a Lab template from templates/<name>/Dockerfile into
 # $TEMPLATES_DIR/<name>/rootfs (default var/templates). Uses podman when
 # available, else docker. The new rootfs replaces the old one atomically, so
-# running sandboxes keep their files.
+# running Labs keep their files.
 #
 #   scripts/build-template.sh code-interpreter
 set -euo pipefail

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs inside a fresh user + network namespace (see net-test.sh). Creates tap0,
 # serves HTTP on the host side of it, then boots or restores a networked
-# sandbox and has the guest fetch from the host over eth0.
+# Lab and has the guest fetch from the host over eth0.
 #
 #   net-ns.sh boot|restore SNAPSHOT_DIR
 set -euo pipefail

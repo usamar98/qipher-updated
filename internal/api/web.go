@@ -28,7 +28,7 @@ const (
 	csrfValue  = "sandbox-web"
 )
 
-// routeWebApp registers the dashboard, playground and account endpoints.
+// routeWebApp registers the dashboard, Workspace and account endpoints.
 func (s *Server) routeWebApp() {
 	s.mux.Handle("GET /{$}", webui.Index())
 	s.mux.Handle("GET /static/", webui.Static())

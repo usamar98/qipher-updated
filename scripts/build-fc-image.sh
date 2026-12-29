@@ -22,7 +22,7 @@ cp "$envd" "$tmp/extra/usr/local/bin/envd"
 tar -C "$dir/rootfs" --owner=0 --group=0 -cf "$tmp/rootfs.tar" .
 tar -C "$tmp/extra" --owner=0 --group=0 -rf "$tmp/rootfs.tar" .
 
-# Image size: content plus 50% and 512 MiB of free space for the sandbox.
+# Image size: content plus 50% and 512 MiB of free space for the Lab.
 used_mib=$(( $(du -sm "$dir/rootfs" | cut -f1) ))
 size_mib=$(( used_mib * 3 / 2 + 512 ))
 mkfs.ext4 -F -q -L rootfs -d "$tmp/rootfs.tar" "$tmp/rootfs.ext4" "${size_mib}M"

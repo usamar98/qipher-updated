@@ -1,7 +1,7 @@
-// Qipher web app: dashboard + playground. No dependencies, no
+// Qipher web app: dashboard + Workspace. No dependencies, no
 // build step for the Go server.
 //
-// Security: everything coming from a sandbox is inserted with textContent
+// Security: everything coming from a Lab is inserted with textContent
 // (via h()), never innerHTML. HTML results render in sandboxed iframes with
 // scripts disabled, and charts as data: images.
 
@@ -20,7 +20,7 @@ df.plot(x="month", y="revenue", kind="bar", legend=False, title="Revenue (k$)")
 print("Total revenue:", df.revenue.sum())
 df`;
 
-const state = { me: null, config: null, sandbox: null };
+const state = { me: null, config: null, lab: null };
 let cleanups = [];
 const onLeave = (fn) => cleanups.push(fn);
 
@@ -81,8 +81,9 @@ const ICONS = {
   copy: [["rect", { x: 8, y: 8, width: 12, height: 13, rx: 2 }], ["path", { d: "M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2" }]],
   check: [["path", { d: "m4 12 5 5L20 6" }]],
   overview: [[3, 3], [14, 3], [3, 14], [14, 14]].map(([x, y]) => ["rect", { x, y, width: 7, height: 7, rx: 1.5 }]),
-  playground: [["polyline", { points: "4 17 10 11 4 5" }], ["line", { x1: 12, y1: 19, x2: 20, y2: 19 }]],
-  sandboxes: [["path", { d: "M21 8l-9-5-9 5 9 5 9-5z" }], ["path", { d: "M3 8v8l9 5 9-5V8" }], ["line", { x1: 12, y1: 13, x2: 12, y2: 21 }]],
+  workspace: [["polyline", { points: "4 17 10 11 4 5" }], ["line", { x1: 12, y1: 19, x2: 20, y2: 19 }]],
+  lab: [["path", { d: "M21 8l-9-5-9 5 9 5 9-5z" }], ["path", { d: "M3 8v8l9 5 9-5V8" }], ["line", { x1: 12, y1: 13, x2: 12, y2: 21 }]],
+  tools: [["path", { d: "M14.7 6.3 18 3a6 6 0 0 0-7.6 7.6l-7 7a2.12 2.12 0 0 0 3 3l7-7A6 6 0 0 0 21 6l-3.3 3.3a1 1 0 0 1-1.4 0l-1.6-1.6a1 1 0 0 1 0-1.4Z" }]],
   keys: [["circle", { cx: 7.5, cy: 15.5, r: 4.5 }], ["path", { d: "M10.7 12.3L20 3" }], ["path", { d: "M16 7l3 3" }], ["path", { d: "M18 5l2 2" }]],
   docs: [["path", { d: "M6 3h9l4 4v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" }], ["path", { d: "M15 3v4h4" }], ["line", { x1: 8, y1: 12, x2: 16, y2: 12 }], ["line", { x1: 8, y1: 16, x2: 14, y2: 16 }]],
   signout: [["path", { d: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" }], ["polyline", { points: "16 17 21 12 16 7" }], ["line", { x1: 21, y1: 12, x2: 9, y2: 12 }]],
@@ -113,6 +114,19 @@ function pageHead(path, title, sub, action) {
 
 // ---------------------------------------------------------------- API helpers
 
+// Older servers still use the original term in error responses. Leave code,
+// file contents and terminal output exactly as the Lab returned them.
+function apiError(message) {
+  return String(message)
+    .replace(/^sandbox limit reached \((\d+)\); kill one first$/, "Lab limit reached ($1). Stop a Lab first.")
+    .replace(/^sandbox (not found|is not reachable)$/, "Lab $1")
+    .replace(/^failed to (start|initialize) sandbox$/, "Could not $1 the Lab.")
+    .replace(/^the sandbox stopped: it /, "The Lab stopped because it ")
+    .replace(/^the sandbox stopped: (.+)$/, "The Lab stopped ($1).")
+    .replace(/^(nothing is listening on port \d+) in the sandbox$/, "$1 in the Lab")
+    .replace(/ in this sandbox$/, " in this Lab");
+}
+
 async function api(method, path, body) {
   const opts = { method, headers: { ...CSRF }, credentials: "same-origin" };
   if (body !== undefined) {
@@ -123,7 +137,7 @@ async function api(method, path, body) {
   if (res.status === 204) return null;
   const data = await res.json().catch(() => null);
   if (!res.ok) {
-    const err = new Error(data?.error || res.statusText);
+    const err = new Error(apiError(data?.error || res.statusText));
     err.status = res.status;
     throw err;
   }
@@ -141,7 +155,7 @@ async function stream(path, body, onEvent, signal) {
   });
   if (!res.ok) {
     const d = await res.json().catch(() => null);
-    throw new Error(d?.error || res.statusText);
+    throw new Error(apiError(d?.error || res.statusText));
   }
   await readNDJSON(res, onEvent);
 }
@@ -164,7 +178,7 @@ async function readNDJSON(res, onEvent) {
   }
 }
 
-const envd = (path) => `/sandboxes/${state.sandbox.sandbox_id}/envd${path}`;
+const envd = (path) => `/sandboxes/${state.lab.sandbox_id}/envd${path}`;
 const fmtTime = (iso) => (iso ? new Date(iso).toLocaleString() : "—");
 function fmtDuration(seconds) {
   seconds = Math.max(0, Math.round(seconds));
@@ -208,27 +222,30 @@ const go = (page) => () => (location.hash = `#/${page}`);
 
 const NAV = [
   ["overview", "Overview"],
-  ["playground", "Playground"],
-  ["sandboxes", "Sandboxes"],
+  ["workspace", "Workspace"],
+  ["lab", "Lab"],
   ["keys", "API keys"],
   ["docs", "Docs"],
 ];
-const PAGES = { overview: Overview, playground: Playground, sandboxes: Sandboxes, keys: Keys, docs: Docs };
+const PAGES = { overview: Overview, workspace: Workspace, lab: Lab, keys: Keys, docs: Docs };
 
 function route() {
   const name = location.hash.replace(/^#\/?/, "").split("/")[0];
-  return PAGES[name] ? name : "overview";
+  // Keep existing dashboard bookmarks working.
+  if (name === "playground") return "workspace";
+  if (name === "sandboxes") return "lab";
+  return Object.hasOwn(PAGES, name) ? name : "overview";
 }
 
 function topbar(current) {
   return h("header", { class: current ? "topbar" : "topbar auth-nav" },
     h("a", { class: "wordmark", href: "#/overview", "aria-label": BRAND }, mark(), BRAND),
-    current && h("div", { class: "breadcrumb" }, "Workspace", icon("chevron"), h("strong", {}, NAV.find(([id]) => id === current)[1])),
+    current && h("div", { class: "breadcrumb" }, "Dashboard", icon("chevron"), h("strong", {}, NAV.find(([id]) => id === current)[1])),
     !current && h("button", { class: "auth-docs ghost", type: "button", "aria-haspopup": "dialog", onclick: openDocs }, icon("book"), h("span", {}, "Docs")),
     disconnected ? h("span", { class: "status-dot disconnected" }, "API disconnected")
       : h("span", { class: "status-dot" }, "API connected"),
     disconnected && h("button", {
-      class: "wallet-link", disabled: true, title: "Connect a sandbox server to sign in",
+      class: "wallet-link", disabled: true, title: "Connect a Lab server to sign in",
       "aria-label": "Sign in with MetaMask",
     }, icon("wallet"), h("span", {}, "Sign in with "), "MetaMask"));
 }
@@ -247,11 +264,13 @@ async function render() {
   const main = h("main", { id: "main", class: "main grid-ground", "data-page": current });
   const navItem = ([id, label]) => available(id)
     ? h("a", { class: "rail-row", href: `#/${id}`, "aria-current": id === current ? "page" : null }, icon(id), label)
-    : h("button", { class: "rail-row", disabled: true, title: "Connect a sandbox server to enable this section" }, icon(id), label, icon("lock"));
+    : h("button", { class: "rail-row", disabled: true, title: "Connect a Lab server to enable this section" }, icon(id), label, icon("lock"));
   const rail = h("nav", { class: "rail", "aria-label": "Sections" },
     h("div", { class: "rail-section" },
-      h("div", { class: "rail-label" }, "Workspace"),
-      NAV.filter(([id]) => id !== "docs").map(navItem)),
+      h("div", { class: "rail-label" }, "Dashboard"),
+      NAV.filter(([id]) => id !== "docs").map(navItem),
+      h("button", { class: "rail-row rail-tools", type: "button", disabled: true, title: "Tools are locked" },
+        icon("tools"), "Tools", icon("lock"))),
     h("div", { class: "rail-section" },
       h("div", { class: "rail-label" }, "Resources"),
       NAV.filter(([id]) => id === "docs").map(navItem)),
@@ -276,7 +295,7 @@ async function render() {
 async function logout() {
   await api("POST", "/auth/logout").catch(() => {});
   state.me = null;
-  state.sandbox = null;
+  state.lab = null;
   render();
 }
 
@@ -341,7 +360,7 @@ function walletSection(inviteInput, onNeedsInvite, startNotice) {
     const go = h("button", { type: "button", class: "solid", onclick: () => run(go) }, "I understand — continue");
     box.replaceChildren(h("div", { class: "wallet-warning", role: "alertdialog", "aria-label": "Before you use a wallet" },
       h("strong", {}, icon("wallet"), "Keep access to your wallet."),
-      h("p", { class: "dim" }, "If you lose access to this wallet, you can’t recover your Qipher account, API keys or sandboxes."),
+      h("p", { class: "dim" }, "If you lose access to this wallet, you can’t recover your Qipher account, API keys or Labs."),
       h("div", { class: "row" }, go, h("button", { type: "button", onclick: cancel }, "Cancel")),
       error));
     go.focus({ preventScroll: true });
@@ -364,11 +383,11 @@ function AuthPage() {
   return h("main", { id: "main", class: "auth-ground" },
     h("div", { class: "auth-layout" },
       h("div", { class: "auth-art", "aria-hidden": "true" },
-        h("img", { src: "/static/sandbox-core.webp", alt: "", width: 1254, height: 1254, fetchpriority: "high" })),
+        h("img", { src: "/static/lab-core.webp", alt: "", width: 1254, height: 1254, fetchpriority: "high" })),
       h("section", { class: "auth-box", "aria-labelledby": "signin-title" },
         h("div", { class: "auth-emblem" }, mark()),
         h("h1", { id: "signin-title", class: "headline" }, "Sign in to Qipher"),
-        h("p", { class: "lede" }, "Connect your wallet to access your sandbox workspace."),
+        h("p", { class: "lede" }, "Connect your wallet to open your Workspace and manage your Labs."),
         fields, account,
         h("p", { class: "auth-foot" }, icon("lock"), "No gas fees or transactions"),
         h("div", { class: "auth-install" }, "Need a wallet?",
@@ -386,8 +405,8 @@ async function Overview(main) {
     main.append(
       h("section", { class: "connect-hero" },
         h("div", { class: "hero-copy" },
-          h("div", { class: "eyebrow" }, icon("sandboxes"), "Sandbox setup"),
-          h("h1", { class: "headline" }, "Connect your sandbox server"),
+          h("div", { class: "eyebrow" }, icon("lab"), "Lab setup"),
+          h("h1", { class: "headline" }, "Connect your Lab server"),
           h("p", { class: "dim" }, "Once your server is online, sign in with MetaMask to run code in isolated Linux environments and manage API keys."),
           h("div", { class: "row" },
             h("a", { class: "btn solid", href: "https://github.com/usamar98/qipher-updated#vercel-dashboard" }, "Server setup", icon("external")),
@@ -401,10 +420,10 @@ async function Overview(main) {
   const runtime = state.config.runtime;
   main.append(
     pageHead("overview", "Overview", null,
-      h("button", { class: "solid", onclick: go("playground") }, icon("playground"), "Open Playground")),
+      h("button", { class: "solid", onclick: go("workspace") }, icon("workspace"), "Open Workspace")),
     h("dl", { class: "panel overview-metrics", "aria-label": "Workspace usage" },
       tile(icon("activity"), "Running now", running.length, `/ ${state.config.max_sandboxes}`),
-      tile(icon("sandboxes"), "Sandboxes", usage.sandboxes, "last 30 days"),
+      tile(icon("lab"), "Lab starts", usage.sandboxes, "last 30 days"),
       tile(icon("clock"), "Compute minutes", usage.sandbox_minutes.toFixed(1), "last 30 days"),
       tile(icon("shield"), "Isolation runtime", runtime === "gvisor" ? "gVisor" : runtime === "firecracker" ? "Firecracker" : runtime)),
     h("section", { class: "panel overview-quickstart" },
@@ -412,15 +431,15 @@ async function Overview(main) {
         h("div", { class: "guide-art", "aria-hidden": "true" }),
         h("div", { class: "guide-copy" },
           h("h2", { class: "headline" }, "Python quickstart"),
-          h("p", { class: "dim" }, "Use the Python SDK to run code in an isolated sandbox."),
+          h("p", { class: "dim" }, "Use the Python SDK to run code in an isolated Lab."),
           h("div", { class: "row guide-actions" },
             h("button", { onclick: go("keys") }, icon("keys"), "Create an API key"),
             h("button", { class: "ghost", onclick: go("docs") }, "Read the docs", icon("arrow"))))),
       quickstartSnippet()),
     h("section", { class: "panel overview-history" },
       h("header", { class: "panel-head" },
-        h("h2", { class: "title" }, icon("sandboxes"), "Recent sandboxes"),
-        h("button", { class: "small ghost", onclick: go("sandboxes") }, "Manage", icon("arrow"))),
+        h("h2", { class: "title" }, icon("lab"), "Recent Lab activity"),
+        h("button", { class: "small ghost", onclick: go("lab") }, "Manage", icon("arrow"))),
       historyTable(usage.recent)));
 }
 
@@ -443,12 +462,12 @@ function quickstartSnippet() {
   return h("div", { class: "steps" },
     step("1", "Install the SDK", kw("pip"), " install vetoprotocol-sandbox"),
     step("2", "Set credentials",
-      kw("export"), " SANDBOX_API_URL=", h("wbr"), value(disconnected ? "https://sandbox.example.com" : document.documentElement.dataset.apiOrigin || location.origin), "\n",
+      kw("export"), " SANDBOX_API_URL=", h("wbr"), value(disconnected ? "https://lab.example.com" : document.documentElement.dataset.apiOrigin || location.origin), "\n",
       kw("export"), " SANDBOX_API_KEY=", value("sk_...")),
     step("3", "Run Python",
-      kw("from"), " vetoprotocol_sandbox ", kw("import"), " Sandbox\n\n",
-      kw("with"), " Sandbox.", fn("create"), "() ", kw("as"), " sbx:\n",
-      "    ", fn("print"), "(sbx.", fn("run_code"), "(", value('"1 + 1"'), ").text)   ", h("span", { class: "c" }, "# 2")));
+      kw("from"), " vetoprotocol_sandbox ", kw("import"), " Sandbox ", kw("as"), " Lab\n\n",
+      kw("with"), " Lab.", fn("create"), "() ", kw("as"), " lab:\n",
+      "    ", fn("print"), "(lab.", fn("run_code"), "(", value('"1 + 1"'), ").text)   ", h("span", { class: "c" }, "# 2")));
 }
 
 const END_TONE = { timeout: "challenge", "init failed": "deny" };
@@ -464,8 +483,8 @@ function recordTable(labels, rows) {
 }
 
 function historyTable(rows) {
-  if (!rows.length) return empty("Start a sandbox in the Playground or with the SDK to see it here.");
-  return recordTable(["Sandbox", "Template", "Started", "Duration", "Status"],
+  if (!rows.length) return empty("Start a Lab in the Workspace or with the SDK to see it here.");
+  return recordTable(["Lab", "Template", "Started", "Duration", "Status"],
     rows.map((r) => {
       const end = r.ended_at ? new Date(r.ended_at) : new Date();
       return h("tr", {},
@@ -477,20 +496,20 @@ function historyTable(rows) {
     }));
 }
 
-// ---------------------------------------------------------------- sandboxes
+// ---------------------------------------------------------------- Lab
 
-async function Sandboxes(main) {
+async function Lab(main) {
   const runningPanel = h("div");
   const historyPanel = h("div");
   main.append(
-    pageHead("sandboxes", "Sandboxes", "Qipher deletes each sandbox when you stop it or its time runs out.",
-      h("button", { class: "solid", onclick: go("playground") }, icon("plus"), "New sandbox")),
+    pageHead("lab", "Lab", "Qipher deletes each Lab when you stop it or its time runs out.",
+      h("button", { class: "solid", onclick: go("workspace") }, icon("plus"), "New Lab")),
     runningPanel, historyPanel);
 
   const refresh = async () => {
     const [running, usage] = await Promise.all([api("GET", "/sandboxes"), api("GET", "/usage")]);
-    runningPanel.replaceChildren(panel([icon("sandboxes"), "Running"], `${running.length} of ${state.config.max_sandboxes}`,
-      running.length ? recordTable(["Sandbox", "Template", "Created", "Time left", ""],
+    runningPanel.replaceChildren(panel([icon("lab"), "Running"], `${running.length} of ${state.config.max_sandboxes}`,
+      running.length ? recordTable(["Lab", "Template", "Created", "Time left", ""],
         running.map((sb) => h("tr", {},
           h("td", { class: "mono" }, sb.sandbox_id),
           h("td", { class: "dim" }, sb.template),
@@ -498,9 +517,9 @@ async function Sandboxes(main) {
           h("td", {}, chip(fmtDuration(remaining(sb.expires_at)), remaining(sb.expires_at) < 60 ? "challenge" : "allow")),
           h("td", { class: "actions" },
             h("div", { class: "row" },
-              h("button", { class: "small", onclick: () => { state.sandbox = sb; location.hash = "#/playground"; } }, "Open", icon("arrow")),
-              h("button", { class: "small danger", onclick: async () => { await killSandbox(sb.sandbox_id); refresh(); } }, "Kill"))))))
-        : empty("No sandboxes are running.")));
+              h("button", { class: "small", onclick: () => { state.lab = sb; location.hash = "#/workspace"; } }, "Open", icon("arrow")),
+              h("button", { class: "small danger", onclick: async () => { await killLab(sb.sandbox_id); refresh(); } }, "Kill"))))))
+        : empty("No Lab is running.")));
     historyPanel.replaceChildren(panel([icon("clock"), "History"], "Last 20", historyTable(usage.recent)));
   };
   await refresh();
@@ -508,9 +527,9 @@ async function Sandboxes(main) {
   onLeave(() => clearInterval(timer));
 }
 
-async function killSandbox(id) {
+async function killLab(id) {
   await api("DELETE", `/sandboxes/${id}`);
-  if (state.sandbox?.sandbox_id === id) state.sandbox = null;
+  if (state.lab?.sandbox_id === id) state.lab = null;
 }
 
 // ---------------------------------------------------------------- API keys
@@ -542,7 +561,7 @@ async function Keys(main) {
   };
 
   main.append(
-    pageHead("api-keys", "API keys", "Keys let your code and AI agents create sandboxes. Treat them like passwords."),
+    pageHead("api-keys", "API keys", "Keys let your code and AI agents create Labs. Treat them like passwords."),
     panel([icon("lock"), "Create a key"], "Shown once",
       padded(
         h("form", {
@@ -591,78 +610,80 @@ function Docs(main, embedded = false) {
   if (!embedded) main.append(pageHead("docs", "Python SDK reference"));
   main.append(
     panel([icon("code"), "Quickstart"], "3 steps", padded(quickstartSnippet())),
-    section("Sandboxes", "Lifecycle", "A sandbox is an isolated Linux machine. Qipher deletes it when you stop it or its time runs out.",
-      `sbx = Sandbox.create("code-interpreter", timeout=300, metadata={"user": "42"})
-sbx.set_timeout(600)          # extend: 10 more minutes from now
-Sandbox.list()                # your running sandboxes
-sbx = Sandbox.connect(sandbox_id)
-sbx.kill()`),
+    section("Lab", "Lifecycle", "A Lab is an isolated Linux machine. Qipher deletes it when you stop it or its time runs out.",
+      `from vetoprotocol_sandbox import Sandbox as Lab
+
+lab = Lab.create("code-interpreter", timeout=300, metadata={"user": "42"})
+lab.set_timeout(600)          # extend by resetting the timer to 10 minutes
+Lab.list()                    # your running Labs
+lab = Lab.connect(lab.sandbox_id)
+lab.kill()`),
     section("Run Python", "Persistent kernel", "Variables and imports persist between calls, like notebook cells. Charts and tables come back as rich results.",
-      `ex = sbx.run_code("import pandas as pd\\ndf = pd.DataFrame({'x': [1, 2, 3]})\\nint(df.x.sum())")
+      `ex = lab.run_code("import pandas as pd\\ndf = pd.DataFrame({'x': [1, 2, 3]})\\nint(df.x.sum())")
 ex.text            # '6'  (last expression)
 ex.logs.stdout     # printed output
 ex.results         # Result(text, html, png) — tables and matplotlib charts
 ex.error           # ExecutionError(name, value, traceback) or None
-sbx.run_code("for i in range(3): print(i)", on_stdout=print)   # stream output`),
+lab.run_code("for i in range(3): print(i)", on_stdout=print)   # stream output`),
     section("Run commands", "Shell", null,
-      `r = sbx.commands.run("pip install requests && python3 -V", timeout=120, on_stdout=print)
+      `r = lab.commands.run("pip install requests && python3 -V", timeout=120, on_stdout=print)
 r.exit_code, r.stdout, r.stderr`),
-    section("Background commands", "SDK 0.3.0+", "The call returns immediately. The command runs until it exits, you stop it, or the sandbox ends.",
-      `h = sbx.commands.run("python3 train.py", background=True, timeout=None)
+    section("Background commands", "SDK 0.3.0+", "The call returns immediately. The command runs until it exits, you stop it, or the Lab ends.",
+      `h = lab.commands.run("python3 train.py", background=True, timeout=None)
 h.output().stdout            # output so far
 h.send_stdin("yes\\n")
 r = h.wait(on_stdout=print)  # stream until it exits
-sbx.commands.list()          # [ProcessInfo(pid, cmd, started_at, exited, exit_code, error)]
-sbx.commands.connect(pid)    # from another program
+lab.commands.list()          # [ProcessInfo(pid, cmd, started_at, exited, exit_code, error)]
+lab.commands.connect(pid)    # from another program
 h.kill()`),
     section("Terminal", "PTY · SDK 0.2.0+", "The interactive terminal supports full-screen programs, Ctrl+C and resizing. Output arrives as raw bytes.",
-      `term = sbx.pty.create(cols=120, rows=40, on_data=sys.stdout.buffer.write)
+      `term = lab.pty.create(cols=120, rows=40, on_data=sys.stdout.buffer.write)
 term.send_stdin("top\\n")
 term.send_stdin("q")         # b"\\x03" is Ctrl+C
 term.resize(100, 30)
 term.send_stdin("exit\\n")
 term.wait()                  # exit code`),
     section("Files", "Read · Write · List", null,
-      `sbx.files.write("data/input.csv", "a,b\\n1,2\\n")
-sbx.files.read("data/input.csv")
-sbx.files.list("data")       # [EntryInfo(name, path, type, size)]
-sbx.files.remove("data")
-w = sbx.files.watch_dir("data", lambda ev: print(ev.type, ev.name), recursive=True)
+      `lab.files.write("data/input.csv", "a,b\\n1,2\\n")
+lab.files.read("data/input.csv")
+lab.files.list("data")       # [EntryInfo(name, path, type, size)]
+lab.files.remove("data")
+w = lab.files.watch_dir("data", lambda ev: print(ev.type, ev.name), recursive=True)
 w.stop()                     # watch_dir needs vetoprotocol-sandbox 0.4.0+`),
-    section("Preview URLs", "Public", "Any server listening inside the sandbox gets a public HTTPS URL.",
-      `sbx.commands.run("python3 -m http.server 8000", background=True, timeout=None)
-sbx.get_url(8000)   # https://8000-<sandbox-id>.${state.config?.preview_domain || "<domain>"}`));
+    section("Preview URLs", "Public", "Any server listening inside the Lab gets a public HTTPS URL.",
+      `lab.commands.run("python3 -m http.server 8000", background=True, timeout=None)
+lab.get_url(8000)   # https://8000-<lab-id>.${state.config?.preview_domain || "<domain>"}`));
 }
 
-// ---------------------------------------------------------------- playground
+// ---------------------------------------------------------------- Workspace
 
-async function Playground(main) {
+async function Workspace(main) {
   const top = h("div", { class: "pg-setup" });
   const body = h("div", { class: "pg-workspace" });
   main.append(
-    pageHead("playground", "Playground", "Run Python, work in a terminal and preview web apps in an isolated sandbox."),
+    pageHead("workspace", "Workspace", "Run Python, work in a terminal and preview web apps in an isolated Lab."),
     top, body);
 
-  if (state.sandbox) {
+  if (state.lab) {
     try {
-      state.sandbox = await api("GET", `/sandboxes/${state.sandbox.sandbox_id}`);
+      state.lab = await api("GET", `/sandboxes/${state.lab.sandbox_id}`);
     } catch {
-      state.sandbox = null;
+      state.lab = null;
     }
   }
 
   const drawStart = async () => {
-    const title = h("h2", { class: "headline" }, "No sandbox running");
-    const guidance = h("p", {}, "Choose a template and lifetime above, then start your sandbox.");
+    const title = h("h2", { class: "headline" }, "No Lab running");
+    const guidance = h("p", {}, "Choose a template and lifetime above, then start your Lab.");
     body.replaceChildren(h("section", { class: "panel pg-idle" },
       h("div", { class: "pg-illustration", "aria-hidden": "true" },
-        h("div", { class: "pg-screen" }, icon("playground")),
-        h("div", { class: "pg-cube" }, icon("sandboxes"))),
+        h("div", { class: "pg-screen" }, icon("workspace")),
+        h("div", { class: "pg-cube" }, icon("lab"))),
       title, guidance));
     const running = await api("GET", "/sandboxes").catch(() => []);
     if (running.length) {
-      title.textContent = "Choose a sandbox";
-      guidance.textContent = "Open a running sandbox above or start a new one.";
+      title.textContent = "Choose a Lab";
+      guidance.textContent = "Open a running Lab above or start a new one.";
     }
     const err = h("div");
     const tpl = h("select", { "aria-label": "Template" }, state.config.templates.map((t) =>
@@ -678,36 +699,36 @@ async function Playground(main) {
         err.replaceChildren();
         try {
           const t0 = performance.now();
-          state.sandbox = await api("POST", "/sandboxes", { template: tpl.value, timeout: Number(life.value) });
-          state.sandbox.startedIn = Math.round(performance.now() - t0);
-          drawSandbox();
+          state.lab = await api("POST", "/sandboxes", { template: tpl.value, timeout: Number(life.value) });
+          state.lab.startedIn = Math.round(performance.now() - t0);
+          drawLab();
         } catch (e) {
           err.replaceChildren(notice("error", e.message));
           startBtn.disabled = false;
-          startBtn.replaceChildren(icon("play"), "Start sandbox");
+          startBtn.replaceChildren(icon("play"), "Start Lab");
         }
       },
-    }, icon("play"), "Start sandbox");
+    }, icon("play"), "Start Lab");
     const field = (label, glyph, control) => h("label", { class: "pg-field" }, label,
       h("span", { class: "pg-select" }, glyph, control, icon("down")));
-    top.replaceChildren(h("section", { class: "panel", "aria-label": "New sandbox" }, padded(err,
+    top.replaceChildren(h("section", { class: "panel", "aria-label": "New Lab" }, padded(err,
       h("div", { class: "pg-launch" },
-        field("Template", icon("sandboxes"), tpl),
+        field("Template", icon("lab"), tpl),
         field("Lifetime", icon("clock"), life),
         startBtn),
       running.length ? h("div", { class: "row pg-resume" },
-        h("span", { class: "dim" }, "Open a running sandbox"),
-        running.map((sb) => h("button", { class: "small", onclick: () => { state.sandbox = sb; drawSandbox(); } }, icon("sandboxes"), sb.sandbox_id))) : null)));
+        h("span", { class: "dim" }, "Open a running Lab"),
+        running.map((sb) => h("button", { class: "small", onclick: () => { state.lab = sb; drawLab(); } }, icon("lab"), sb.sandbox_id))) : null)));
   };
 
-  const drawSandbox = () => {
-    const sb = state.sandbox;
+  const drawLab = () => {
+    const sb = state.lab;
     const left = chip("", "allow");
     const tick = () => {
       const r = remaining(sb.expires_at);
       left.textContent = r > 0 ? `${fmtDuration(r)} left` : "expired";
       left.className = `chip ${r < 60 ? "challenge" : "allow"}`;
-      if (r <= 0) { clearInterval(timer); state.sandbox = null; drawStart(); }
+      if (r <= 0) { clearInterval(timer); state.lab = null; drawStart(); }
     };
     const timer = setInterval(tick, 1000);
     onLeave(() => clearInterval(timer));
@@ -715,12 +736,12 @@ async function Playground(main) {
     const extend = async () => {
       const seconds = Math.round(Math.min(state.config.max_timeout, Math.max(300, remaining(sb.expires_at) + 300)));
       const info = await api("POST", `/sandboxes/${sb.sandbox_id}/timeout`, { timeout: seconds });
-      state.sandbox = { ...sb, ...info };
+      state.lab = { ...sb, ...info };
       clearInterval(timer);
-      drawSandbox();
+      drawLab();
     };
-    top.replaceChildren(h("section", { class: "panel pg-session", "aria-label": "Active sandbox" }, padded(h("div", { class: "toolbar" },
-      h("div", { class: "pg-identity" }, icon("sandboxes"),
+    top.replaceChildren(h("section", { class: "panel pg-session", "aria-label": "Active Lab" }, padded(h("div", { class: "toolbar" },
+      h("div", { class: "pg-identity" }, icon("lab"),
         h("div", {},
           h("div", { class: "row" }, h("code", {}, sb.sandbox_id), chip("Running", "allow")),
           h("div", { class: "pg-details" }, sb.template,
@@ -730,20 +751,20 @@ async function Playground(main) {
         h("button", { class: "small", onclick: extend }, "+5 min"),
         h("button", { class: "small danger", onclick: async () => {
           clearInterval(timer);
-          await killSandbox(sb.sandbox_id).catch(() => {});
+          await killLab(sb.sandbox_id).catch(() => {});
           drawStart();
         } }, icon("stop"), "Kill"))))));
-    body.replaceChildren(SandboxTabs());
+    body.replaceChildren(LabTabs());
   };
 
-  state.sandbox ? drawSandbox() : await drawStart();
+  state.lab ? drawLab() : await drawStart();
 }
 
-function SandboxTabs() {
-  const tabs = [["python", "Python", icon("code")], ["terminal", "Terminal", icon("playground")],
+function LabTabs() {
+  const tabs = [["python", "Python", icon("code")], ["terminal", "Terminal", icon("workspace")],
     ["files", "Files", icon("folder")], ["preview", "Preview", icon("preview")]];
   const panes = { python: PythonPane(), terminal: TerminalPane(), files: FilesPane(), preview: PreviewPane() };
-  const bar = h("div", { class: "pg-tabs", role: "tablist", "aria-label": "Sandbox tools" });
+  const bar = h("div", { class: "pg-tabs", role: "tablist", "aria-label": "Lab tools" });
   const content = h("div", { class: "pg-body", role: "tabpanel", id: "pg-tool" });
   const select = (id) => {
     tabs.forEach(([t], i) => {
@@ -884,7 +905,7 @@ function loadXterm() {
 }
 
 /**
- * A real terminal (PTY) in the sandbox. The session lives in the sandbox,
+ * A real terminal (PTY) in the Lab. The session lives in the Lab,
  * not in this page: leaving the tab or reloading reattaches to it and the
  * recent screen is replayed. Keystrokes are batched into one request every
  * few milliseconds and sent in order.
@@ -917,7 +938,7 @@ function TerminalPane() {
     status.textContent = "connected";
     try {
       const res = await fetch(envd(`/pty/${id}/output`), { headers: CSRF, credentials: "same-origin", signal: mine.signal });
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
+      if (!res.ok) throw new Error(apiError((await res.json().catch(() => ({}))).error || res.statusText));
       await readNDJSON(res, (ev) => {
         if (ev.type === "data") term.write(b64bytes(ev.data));
         if (ev.type === "exit") {
@@ -946,7 +967,7 @@ function TerminalPane() {
     const res = await post("/pty", { cols: term.cols, rows: term.rows });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      term.write(`\r\n${data.error || res.statusText}\r\n`);
+      term.write(`\r\n${apiError(data.error || res.statusText)}\r\n`);
       return;
     }
     attach(data.id);
@@ -1083,7 +1104,7 @@ function FilesPane() {
     const res = await fetch(envd(`/files?path=${encodeURIComponent(path)}`), {
       method: "PUT", headers: CSRF, credentials: "same-origin", body: data,
     });
-    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
+    if (!res.ok) throw new Error(apiError((await res.json().catch(() => ({}))).error || res.statusText));
   };
 
   const openFile = async (entry) => {
@@ -1164,7 +1185,7 @@ function PreviewPane() {
     const linkBox = h("div");
     const show = () => {
       const hostPort = location.port ? `:${location.port}` : "";
-      const url = `${location.protocol}//${port.value}-${state.sandbox.sandbox_id}.${domain}${hostPort}`;
+      const url = `${location.protocol}//${port.value}-${state.lab.sandbox_id}.${domain}${hostPort}`;
       linkBox.replaceChildren(h("div", { class: "secret" },
         h("code", {}, url),
         h("button", { class: "small", onclick: (e) => copy(url, e.currentTarget) }, icon("copy"), "Copy"),
@@ -1174,7 +1195,7 @@ function PreviewPane() {
     show();
     pane.append(h("h3", { class: "section-label" }, "Preview URL"), h("div", { class: "row" }, h("span", { class: "label" }, "port"), port), linkBox);
   } else {
-    pane.append(notice("error", "Preview URLs need a domain: start sandboxd with -domain (SANDBOXD_DOMAIN)."));
+    pane.append(notice("error", "Set a preview domain on the Lab server with the -domain flag (SANDBOXD_DOMAIN)."));
   }
   // Suggest the port a command mentions, e.g. "http.server 8000" or "--port 3000".
   cmdInput.addEventListener("input", () => {
@@ -1226,7 +1247,7 @@ function PreviewPane() {
     };
     try {
       const res = await fetch(envd(`/process/${p.pid}/output`), { headers: CSRF, credentials: "same-origin", signal: mine.signal });
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
+      if (!res.ok) throw new Error(apiError((await res.json().catch(() => ({}))).error || res.statusText));
       await readNDJSON(res, (ev) => {
         if (ev.type === "stdout") append("", ev.data);
         if (ev.type === "stderr") append("stderr", ev.data);
@@ -1284,7 +1305,7 @@ function PreviewPane() {
 async function boot() {
   if (!disconnected) {
     state.config = await api("GET", "/api/config");
-    if (!state.config?.runtime) throw new Error("The sandbox server did not return its configuration.");
+    if (!state.config?.runtime) throw new Error("The Lab server did not return its configuration.");
     state.me = await api("GET", "/auth/me").catch(() => null);
   }
   document.title = BRAND;

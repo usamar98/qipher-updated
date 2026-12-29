@@ -137,13 +137,13 @@ func TestSandboxesAreOwnedPerUser(t *testing.T) {
 	_ = json.Unmarshal([]byte(body), &sb)
 
 	if resp, _ := bob.do("GET", "/sandboxes/"+sb.ID, ""); resp.StatusCode != http.StatusNotFound {
-		t.Errorf("bob sees alice's sandbox: %d", resp.StatusCode)
+		t.Errorf("bob sees alice's Lab: %d", resp.StatusCode)
 	}
 	if resp, _ := bob.do("POST", "/sandboxes/"+sb.ID+"/envd/process/run", `{"cmd":"id"}`); resp.StatusCode != http.StatusNotFound {
-		t.Errorf("bob runs commands in alice's sandbox: %d", resp.StatusCode)
+		t.Errorf("bob runs commands in alice's Lab: %d", resp.StatusCode)
 	}
 	if resp, _ := bob.do("DELETE", "/sandboxes/"+sb.ID, ""); resp.StatusCode != http.StatusNotFound {
-		t.Errorf("bob kills alice's sandbox: %d", resp.StatusCode)
+		t.Errorf("bob kills alice's Lab: %d", resp.StatusCode)
 	}
 	if _, body := bob.do("GET", "/sandboxes", ""); body != "[]\n" {
 		t.Errorf("bob's list = %s", body)
@@ -153,9 +153,9 @@ func TestSandboxesAreOwnedPerUser(t *testing.T) {
 		t.Errorf("admin get: %d", resp.StatusCode)
 	}
 
-	// Alice's browser session drives envd (playground) and usage is recorded.
+	// Alice's browser session drives envd (Workspace) and usage is recorded.
 	if _, body := alice.do("POST", "/sandboxes/"+sb.ID+"/envd/process/run", `{"cmd":"echo hi"}`); !strings.Contains(body, `"data":"hi\n"`) {
-		t.Errorf("playground command: %s", body)
+		t.Errorf("Workspace command: %s", body)
 	}
 	alice.do("DELETE", "/sandboxes/"+sb.ID, "")
 	_, body = alice.do("GET", "/usage", "")
@@ -183,7 +183,7 @@ func TestUserAPIKeys(t *testing.T) {
 	_ = json.Unmarshal([]byte(body), &created)
 	keyPath := "/api-keys/" + strconv.FormatInt(created.APIKey.ID, 10)
 
-	// The SDK path: the user's key creates a sandbox owned by that user.
+	// The SDK path: the user's key creates a Lab owned by that user.
 	req, _ := http.NewRequest("POST", ts.URL+"/sandboxes", nil)
 	req.Header.Set("X-API-Key", created.Key)
 	r2, err := http.DefaultClient.Do(req)
@@ -192,7 +192,7 @@ func TestUserAPIKeys(t *testing.T) {
 	}
 	r2.Body.Close()
 	if _, body := alice.do("GET", "/sandboxes", ""); !strings.Contains(body, "sandbox_id") {
-		t.Errorf("sandbox created with alice's key is not hers: %s", body)
+		t.Errorf("Lab created with alice's key is not hers: %s", body)
 	}
 
 	if resp, _ := bob.do("DELETE", keyPath, ""); resp.StatusCode != http.StatusNotFound {

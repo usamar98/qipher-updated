@@ -2,11 +2,11 @@
 # Install Qipher on a fresh Ubuntu 24.04 / Debian 12+ VPS.
 # Run as root from the unpacked release (made with `make dist`):
 #
-#   sudo ./deploy/install.sh --domain sandbox.example.com
+#   sudo ./deploy/install.sh --domain lab.example.com
 #
 # Before running, point DNS at this server:
-#   A  sandbox.example.com    -> <server IP>
-#   A  *.sandbox.example.com  -> <server IP>   (preview URLs)
+#   A  lab.example.com    -> <server IP>
+#   A  *.lab.example.com  -> <server IP>   (preview URLs)
 #
 # Safe to re-run: binaries, templates and services are updated in place and
 # an existing /etc/sandboxd/sandboxd.env (with the API key) is kept.
@@ -53,7 +53,7 @@ install -D -m 0755 bin/sandboxd /usr/local/bin/sandboxd
 install -D -m 0755 bin/envd /usr/local/lib/sandboxd/envd
 install -D -m 0755 deploy/sandbox-net.sh /usr/local/lib/sandboxd/sandbox-net
 
-step "Building sandbox templates (takes a few minutes the first time)"
+step "Building Lab templates (takes a few minutes the first time)"
 mkdir -p /var/lib/sandboxd/templates
 for dir in templates/*/; do
   TEMPLATES_DIR=/var/lib/sandboxd/templates scripts/build-template.sh "$(basename "$dir")"
@@ -112,8 +112,8 @@ Done.
 
   Web app:      https://$DOMAIN   (open sign-up; to require an invite code,
                 add SANDBOXD_SIGNUP_CODE=<code> to /etc/sandboxd/sandboxd.env and restart)
-  Preview URLs: https://<port>-<sandbox-id>.$DOMAIN
-  Admin key:    grep SANDBOXD_API_KEYS /etc/sandboxd/sandboxd.env   (sees all sandboxes)
+  Preview URLs: https://<port>-<lab-id>.$DOMAIN
+  Admin key:    grep SANDBOXD_API_KEYS /etc/sandboxd/sandboxd.env   (sees all Labs)
   Logs:         journalctl -u sandboxd -f
 
 Quick check:

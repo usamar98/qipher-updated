@@ -21,7 +21,7 @@ import (
 
 const apiKey = "test-key"
 
-// fakeRuntime runs a real envd per sandbox on a local TCP port, so the
+// fakeRuntime runs a real envd per Lab on a local TCP port, so the
 // control plane is tested end to end without gVisor.
 type fakeRuntime struct {
 	t         *testing.T
@@ -40,7 +40,7 @@ type fakeInstance struct {
 	rt     *fakeRuntime
 	id     string
 	srv    *httptest.Server
-	exited atomic.Bool // set by tests: the sandbox "ran out of memory"
+	exited atomic.Bool // set by tests: the Lab "ran out of memory"
 }
 
 func (i *fakeInstance) Exited(context.Context) (bool, string) {
@@ -145,7 +145,7 @@ func TestLifecycleAndProxy(t *testing.T) {
 		t.Errorf("created = %+v", sb)
 	}
 
-	// SDK traffic reaches envd with the per-sandbox token added server-side.
+	// SDK traffic reaches envd with the per-Lab token added server-side.
 	resp := request(t, ts, "POST", "/sandboxes/"+sb.ID+"/envd/process/run", `{"cmd":"echo $GREETING"}`)
 	body, _ := io.ReadAll(resp.Body)
 	if !strings.Contains(string(body), `"data":"hello\n"`) {
@@ -174,7 +174,7 @@ func TestLimitsAndValidation(t *testing.T) {
 	create(t, ts, "")
 	create(t, ts, "")
 	if got := request(t, ts, "POST", "/sandboxes", "").StatusCode; got != http.StatusTooManyRequests {
-		t.Errorf("third sandbox: got %d, want 429", got)
+		t.Errorf("third Lab: got %d, want 429", got)
 	}
 	ts2, _ := newTestAPI(t, nil)
 	if got := request(t, ts2, "POST", "/sandboxes", `{"template":"nope"}`).StatusCode; got != http.StatusBadRequest {
@@ -185,7 +185,7 @@ func TestLimitsAndValidation(t *testing.T) {
 	}
 }
 
-// A sandbox that dies on its own (e.g. killed at its memory limit) is
+// A Lab that dies on its own (e.g. killed at its memory limit) is
 // removed and reported clearly, both on the next request and by the reaper.
 func TestExitedSandboxIsRemoved(t *testing.T) {
 	ts, rt := newTestAPI(t, func(c *Config) { c.MemoryMiB = 1024 })
@@ -200,10 +200,10 @@ func TestExitedSandboxIsRemoved(t *testing.T) {
 	resp := request(t, ts, "POST", "/sandboxes/"+sb.ID+"/envd/process/run", `{"cmd":"true"}`)
 	body, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != http.StatusGone || !strings.Contains(string(body), "ran out of memory (limit 1024 MiB") {
-		t.Errorf("request to a dead sandbox: %d %s", resp.StatusCode, body)
+		t.Errorf("request to a dead Lab: %d %s", resp.StatusCode, body)
 	}
 	if got := request(t, ts, "GET", "/sandboxes/"+sb.ID, "").StatusCode; got != http.StatusNotFound {
-		t.Errorf("dead sandbox still listed: %d", got)
+		t.Errorf("dead Lab still listed: %d", got)
 	}
 
 	// Without any request, the reaper notices too and frees the slot.
@@ -212,7 +212,7 @@ func TestExitedSandboxIsRemoved(t *testing.T) {
 	deadline := time.Now().Add(3 * time.Second)
 	for request(t, ts, "GET", "/sandboxes/"+sb2.ID, "").StatusCode != http.StatusNotFound {
 		if time.Now().After(deadline) {
-			t.Fatal("reaper did not remove the dead sandbox")
+			t.Fatal("reaper did not remove the dead Lab")
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
@@ -231,7 +231,7 @@ func TestTimeoutReaps(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	if ids := rt.stoppedIDs(); len(ids) != 1 || ids[0] != sb.ID {
-		t.Fatalf("expired sandbox not reaped: stopped = %v", ids)
+		t.Fatalf("expired Lab not reaped: stopped = %v", ids)
 	}
 
 	sb2 := create(t, ts, "")

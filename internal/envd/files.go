@@ -158,8 +158,8 @@ func (s *Server) handleMkdir(w http.ResponseWriter, r *http.Request) {
 }
 
 // handlePortProxy forwards /port/{port}/{path...} to a server listening on
-// localhost inside the sandbox. This is how preview URLs reach user apps
-// without exposing the sandbox network. WebSocket upgrades pass through.
+// localhost inside the Lab. This is how preview URLs reach user apps
+// without exposing the Lab network. WebSocket upgrades pass through.
 func (s *Server) handlePortProxy(w http.ResponseWriter, r *http.Request) {
 	port, err := strconv.Atoi(r.PathValue("port"))
 	if err != nil || port < 1 || port > 65535 {
@@ -176,7 +176,7 @@ func (s *Server) handlePortProxy(w http.ResponseWriter, r *http.Request) {
 		},
 		FlushInterval: -1,
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
-			writeError(w, http.StatusBadGateway, fmt.Sprintf("nothing is listening on port %d in the sandbox", port))
+			writeError(w, http.StatusBadGateway, fmt.Sprintf("nothing is listening on port %d in the Lab", port))
 		},
 	}
 	proxy.ServeHTTP(w, r)

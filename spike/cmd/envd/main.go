@@ -1,4 +1,4 @@
-// Command envd is the minimal in-sandbox agent for the Phase 0 spike.
+// Command envd is the minimal Lab agent for the Phase 0 spike.
 // It runs as PID 1 inside the microVM and executes shell commands sent
 // by the host over vsock.
 //

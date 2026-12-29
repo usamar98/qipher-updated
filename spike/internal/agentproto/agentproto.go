@@ -1,5 +1,5 @@
 // Package agentproto defines the wire format between the host and the
-// in-sandbox agent (envd). Each message is one JSON object per line.
+// Lab agent (envd). Each message is one JSON object per line.
 package agentproto
 
 // Port is the vsock port envd listens on inside the microVM.

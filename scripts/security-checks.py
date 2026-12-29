@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Security checks against a live Qipher server: network
-isolation, sandbox-to-sandbox and host isolation, memory/disk/CPU/process
-limits, lifetime and auth. Needs an admin API key and both sandbox slots free;
+isolation, Lab-to-Lab and host isolation, memory/disk/CPU/process
+limits, lifetime and auth. Needs an admin API key and both Lab slots free;
 it runs a capped fork bomb, so run it when nobody else is using the server.
 
     SANDBOX_API_URL=https://<domain> SANDBOX_API_KEY=<admin key> SANDBOX_HOST_IP=<server IP> \
@@ -67,7 +67,7 @@ def health_ms():
 
 a = Sandbox.create("code-interpreter", timeout=600)
 b = Sandbox.create("code-interpreter", timeout=600)
-print(f"sandboxes A={a.sandbox_id} B={b.sandbox_id}")
+print(f"Labs A={a.sandbox_id} B={b.sandbox_id}")
 try:
     # ------------------------------------------------------------ network
     r = a.commands.run("python3 -c \"import urllib.request as u; print(u.urlopen('https://pypi.org/simple/pip/', timeout=10).status)\"", timeout=30)
@@ -88,19 +88,19 @@ try:
     gw = a_ip.rsplit(".", 1)[0] + "." + str(int(a_ip.rsplit(".", 1)[1]) - 1)  # host end of the veth pair
     for port in (22, 8080, 443):
         out = connect(a, gw, port)
-        check("network", f"blocked: host side of the sandbox link {gw}:{port}", out.startswith("BLOCKED"), out)
+        check("network", f"blocked: host side of the Lab link {gw}:{port}", out.startswith("BLOCKED"), out)
 
-    # ------------------------------------------------------- cross-sandbox
+    # ------------------------------------------------------- cross-Lab
     srv = b.commands.run("python3 -m http.server 8000", background=True, timeout=None)
     time.sleep(1.5)
     b_ip = b.commands.run(MY_IP).stdout.strip()
     own = connect(b, "127.0.0.1", 8000)
-    check("cross-sandbox", "control: B's server is up (B reaches itself)", own == "OPEN", own)
+    check("cross-Lab", "control: B's server is up (B reaches itself)", own == "OPEN", own)
     out = connect(a, b_ip, 8000)
-    check("cross-sandbox", f"A ({a_ip}) cannot reach B's server ({b_ip}:8000)", out.startswith("BLOCKED"), out)
+    check("cross-Lab", f"A ({a_ip}) cannot reach B's server ({b_ip}:8000)", out.startswith("BLOCKED"), out)
     b.files.write("secret.txt", "only-in-B")
     out = a.commands.run("grep -rl only-in-B /home /tmp /root /var /etc 2>/dev/null | head -3; echo done", timeout=60).stdout
-    check("cross-sandbox", "A cannot find B's files", out.strip() == "done", out.strip()[:80])
+    check("cross-Lab", "A cannot find B's files", out.strip() == "done", out.strip()[:80])
     srv.kill()
 
     # ------------------------------------------------------- host isolation
@@ -119,12 +119,12 @@ try:
     ex = a.run_code("x = []\nfor i in range(40):\n    x.append(b'\\x01' * (64 * 1024 * 1024))\nlen(x)", timeout=120)
     check("resources", "memory bomb (2.5 GB) is stopped by the 1 GB limit", ex.error is not None,
           ex.error.name + ": " + ex.error.value[:80] if ex.error else f"no error, result {ex.text}")
-    check("resources", "sandbox A still works after the memory bomb", a.commands.run("echo alive").stdout.strip() == "alive")
+    check("resources", "Lab A still works after the memory bomb", a.commands.run("echo alive").stdout.strip() == "alive")
     h = health_ms()
     check("resources", "server healthy after the memory bomb", h < 2000, f"/health {h:.0f} ms (before {before:.0f} ms)")
     a.restart_code_kernel()
 
-    # CPU burn in A for ~15 s while timing the server and sandbox B.
+    # CPU burn in A for ~15 s while timing the server and Lab B.
     burn = a.commands.run("for i in 1 2 3 4; do (while :; do :; done) & done; sleep 15; kill 0", background=True, timeout=30)
     time.sleep(2)
     hs, bs = [], []
@@ -136,10 +136,10 @@ try:
         time.sleep(1)
     burn.kill()
     check("resources", "server responsive while A burns CPU", max(hs) < 2000, f"/health max {max(hs):.0f} ms")
-    check("resources", "sandbox B responsive while A burns CPU", max(bs) < 3000, f"B command max {max(bs):.0f} ms")
+    check("resources", "Lab B responsive while A burns CPU", max(bs) < 3000, f"B command max {max(bs):.0f} ms")
 
     r = a.commands.run("for i in $(seq 500); do sleep 30 & done; sleep 1; ls -d /proc/[0-9]* | wc -l; kill $(jobs -p) 2>/dev/null; true", timeout=60)
-    check("resources", "500 processes in a sandbox are handled (bounded, not a fork bomb)", r.exit_code == 0, f"processes: {r.stdout.strip()}")
+    check("resources", "500 processes in a Lab are handled (bounded, not a fork bomb)", r.exit_code == 0, f"processes: {r.stdout.strip()}")
     h = health_ms()
     check("resources", "server healthy after 500 processes", h < 2000, f"/health {h:.0f} ms")
 
@@ -147,15 +147,15 @@ try:
     try:
         c = Sandbox.create("code-interpreter", timeout=60)
         c.kill()
-        check("limits", "a 3rd sandbox is refused (max 2 on this server)", False, "created")
+        check("limits", "a 3rd Lab is refused (max 2 on this server)", False, "created")
     except SandboxError as e:
-        check("limits", "a 3rd sandbox is refused (max 2 on this server)", True, f"{e.status} {e.message}")
+        check("limits", "a 3rd Lab is refused (max 2 on this server)", True, f"{e.status} {e.message}")
 finally:
     a.kill()
     b.kill()
 
-# Disk fill and fork bomb, each in a fresh sandbox: both should stop only
-# that sandbox, with a clear reason, and free its slot.
+# Disk fill and fork bomb, each in a fresh Lab: both should stop only
+# that Lab, with a clear reason, and free its slot.
 def stopped_cleanly(sbx):
     try:
         sbx.commands.run("echo alive", timeout=20)
@@ -174,9 +174,9 @@ def sample_health(seconds, every=2):
 
 d = Sandbox.create("code-interpreter", timeout=300)
 d.commands.run("head -c 2600000000 /dev/urandom > /home/user/fill", background=True, timeout=180)
-hs = sample_health(30)  # during the fill and the cleanup after the sandbox is stopped
+hs = sample_health(30)  # during the fill and the cleanup after the Lab is stopped
 ok, detail = stopped_cleanly(d)
-check("resources", "disk fill (2.5 GB): only that sandbox is stopped, with a clear reason", ok, detail)
+check("resources", "disk fill (2.5 GB): only that Lab is stopped, with a clear reason", ok, detail)
 check("resources", "server responsive during and after the disk fill", max(hs) < 3000, f"/health max {max(hs):.0f} ms")
 d.kill()
 time.sleep(5)
@@ -187,22 +187,22 @@ hs = sample_health(24)
 check("resources", "server responsive during a fork bomb", max(hs) < 3000, f"/health max {max(hs):.0f} ms")
 try:
     f.commands.run("true", timeout=30)
-    ok, detail = True, "sandbox survived"
+    ok, detail = True, "Lab survived"
 except SandboxError as e:
-    ok, detail = e.status in (404, 410), f"sandbox stopped: {e.status} {e.message[:90]}"
-check("resources", "fork bomb contained to its sandbox", ok, detail)
+    ok, detail = e.status in (404, 410), f"Lab stopped: {e.status} {e.message[:90]}"
+check("resources", "fork bomb contained to its Lab", ok, detail)
 f.kill()
 time.sleep(2)
 try:
     Sandbox.create("code-interpreter", timeout=60).kill()
-    check("limits", "slots are free again after the stopped sandboxes", True)
+    check("limits", "slots are free again after the stopped Labs", True)
 except SandboxError as e:
-    check("limits", "slots are free again after the stopped sandboxes", False, f"{e.status} {e.message}")
+    check("limits", "slots are free again after the stopped Labs", False, f"{e.status} {e.message}")
 
-# Lifetime: a sandbox is killed when its time runs out.
+# Lifetime: a Lab is killed when its time runs out.
 short = Sandbox.create("code-interpreter", timeout=10)
 time.sleep(25)
-check("limits", "a sandbox is killed when its lifetime (10 s) ends", not short.is_running())
+check("limits", "a Lab is killed when its lifetime (10 s) ends", not short.is_running())
 short.kill()
 
 
@@ -219,7 +219,7 @@ def status(path, key):
 for name, path, key in [
     ("API without a key is refused", "/sandboxes", None),
     ("API with a wrong key is refused", "/sandboxes", "sk-wrong"),
-    ("sandbox envd API without a key is refused", f"/sandboxes/{a.sandbox_id}/envd/files/list", None),
+    ("Lab envd API without a key is refused", f"/sandboxes/{a.sandbox_id}/envd/files/list", None),
 ]:
     code = status(path, key)
     check("auth", name, code == 401, str(code))

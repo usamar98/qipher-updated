@@ -28,7 +28,7 @@ snapshot: fetch $(BUILD)/rootfs.ext4 $(BUILD)/fcctl
 bench: $(BUILD)/fcctl
 	$(BUILD)/fcctl bench -n 20
 
-## net: rootless per-sandbox network namespace + TAP test (needs a built rootfs)
+## net: rootless per-Lab network namespace + TAP test (needs a built rootfs)
 net: fetch $(BUILD)/rootfs.ext4 $(BUILD)/fcctl
 	./scripts/net-test.sh
 

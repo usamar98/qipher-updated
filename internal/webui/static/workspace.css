@@ -1,4 +1,4 @@
-/* Playground launch controls */
+/* Workspace launch controls */
 .pg-setup,
 .pg-workspace {
   container-type: inline-size;
@@ -166,7 +166,7 @@
 }
 .pg-cube svg { width: 31px; height: 31px; }
 
-/* Running sandbox */
+/* Running Lab */
 .pg-session .toolbar { gap: 15px; }
 .pg-identity,
 .pg-timer {
@@ -221,10 +221,10 @@
   letter-spacing: -.01em;
   text-transform: none;
 }
-.pg-workspace .pg-tabs button[role="tab"]:hover { color: var(--text); background: #b69aff09; }
+.pg-workspace .pg-tabs button[role="tab"]:hover { color: var(--text); background: #dbeaff0c; }
 .pg-workspace .pg-tabs button[role="tab"].active {
-  color: var(--accent);
-  background: linear-gradient(0deg, #9865ff1f, transparent);
+  color: #f4faff; background: var(--glass-face);
+  box-shadow: inset 0 1px #ffffff45, inset 1px 0 #edf7ff1c, inset -1px 0 #edf7ff1c;
 }
 .pg-workspace .pg-tabs .active::after {
   content: "";
@@ -232,8 +232,8 @@
   inset: auto 0 -1px;
   height: 2px;
   border-radius: 1px;
-  background: var(--accent);
-  box-shadow: 0 -2px 12px #a875ff94;
+  background: #d9ecff;
+  box-shadow: 0 -2px 12px #daebff5c;
 }
 .pg-workspace .pg-body { padding: clamp(14px, 2.5cqw, 24px); }
 .pg-workspace textarea.code {

@@ -1,5 +1,5 @@
 // Package store persists web-app state in SQLite: users, login sessions, API
-// keys and sandbox usage. Secrets are never stored: passwords are bcrypt
+// keys and Lab usage. Secrets are never stored: passwords are bcrypt
 // hashes, and session tokens and API keys are SHA-256 hashes.
 package store
 
@@ -361,28 +361,28 @@ func (s *Store) APIKeyUser(secret string) (int64, error) {
 	return userID, err
 }
 
-// StartSandbox records a sandbox start for usage reporting.
+// StartSandbox records a Lab start for usage reporting.
 func (s *Store) StartSandbox(sandboxID string, userID int64, template string, at time.Time) error {
 	_, err := s.db.Exec(`INSERT INTO sandbox_sessions (sandbox_id, user_id, template, started_at) VALUES (?, ?, ?, ?)`,
 		sandboxID, userID, template, ms(at))
 	return err
 }
 
-// EndSandbox records why and when a sandbox ended. Ending twice is a no-op.
+// EndSandbox records why and when a Lab ended. Ending twice is a no-op.
 func (s *Store) EndSandbox(sandboxID, reason string, at time.Time) error {
 	_, err := s.db.Exec(`UPDATE sandbox_sessions SET ended_at = ?, end_reason = ? WHERE sandbox_id = ? AND ended_at IS NULL`,
 		ms(at), reason, sandboxID)
 	return err
 }
 
-// EndAllOpen closes sessions left open by a previous run (whose sandboxes
+// EndAllOpen closes sessions left open by a previous run (whose Labs
 // were destroyed at startup).
 func (s *Store) EndAllOpen(reason string, at time.Time) error {
 	_, err := s.db.Exec(`UPDATE sandbox_sessions SET ended_at = ?, end_reason = ? WHERE ended_at IS NULL`, ms(at), reason)
 	return err
 }
 
-// Usage summarizes a user's sandboxes started since the given time.
+// Usage summarizes a user's Labs started since the given time.
 func (s *Store) Usage(userID int64, since time.Time) (Usage, error) {
 	now := ms(time.Now())
 	var u Usage

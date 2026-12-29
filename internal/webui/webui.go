@@ -1,4 +1,4 @@
-// Package webui embeds the dashboard and playground (a dependency-free
+// Package webui embeds the dashboard and Workspace (a dependency-free
 // single-page app) so sandboxd serves it without a separate web server.
 package webui
 
@@ -12,8 +12,8 @@ import (
 var files embed.FS
 
 // contentSecurityPolicy allows only our own scripts and styles. Rich outputs
-// from sandboxes (HTML tables) are shown in script-less sandboxed iframes and
-// charts as data: images, so sandbox output can never run code in the app.
+// from Labs (HTML tables) are shown in script-less sandboxed iframes and
+// charts as data: images, so Lab output can never run code in the app.
 const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
 	"img-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'; " +
 	"base-uri 'none'; form-action 'self'; object-src 'none'"

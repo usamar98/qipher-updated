@@ -14,7 +14,7 @@ test:
 	go vet ./...
 	go test -race -count=1 ./...
 
-## templates: build all sandbox templates into var/templates
+## templates: build all Lab templates into var/templates
 templates:
 	for t in templates/*/; do scripts/build-template.sh $$(basename $$t); done
 

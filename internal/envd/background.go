@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	// maxBackground bounds running background processes per sandbox.
+	// maxBackground bounds running background processes per Lab.
 	maxBackground = 16
 	// maxBackgroundKept bounds listed processes, running or finished; the
 	// oldest finished ones are forgotten first.
@@ -66,7 +66,7 @@ func (m *bgManager) get(pid int) *bgProcess {
 	return m.procs[pid]
 }
 
-var errTooManyBackground = errors.New("too many background processes in this sandbox")
+var errTooManyBackground = errors.New("too many background processes in this Lab")
 
 // start launches cmd in its own process group with output captured.
 func (m *bgManager) start(cmd *exec.Cmd, cmdline string, timeout time.Duration) (*bgProcess, error) {
