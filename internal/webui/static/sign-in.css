@@ -2,7 +2,7 @@
 .auth-nav {
   --gutter: clamp(24px, 4.6vw, 92px);
   min-height: clamp(76px, 10vh, 94px); padding: 0 var(--gutter);
-  background: #090910; border-color: #ffffff0e; gap: 24px;
+  background: #d1e3ff04; border-color: #ffffff12; gap: 24px;
 }
 .auth-nav .wordmark { padding: 0; width: auto; font-size: 26px; }
 .auth-nav .brand-mark { width: 35px; }
@@ -18,7 +18,8 @@
   display: grid; place-items: center; padding: 44px 5% max(56px, 9svh);
   background:
     radial-gradient(ellipse 48% 70% at 31% 47%, #40278930, transparent 76%),
-    radial-gradient(ellipse 38% 60% at 79% 44%, #48278224, transparent 88%),
+    radial-gradient(ellipse 30% 54% at 72% 32%, #855af539, transparent 85%),
+    radial-gradient(ellipse 26% 49% at 91% 69%, #78bcff1a, transparent 88%),
     #08080f;
 }
 .auth-ground::before, .auth-ground::after {
@@ -48,24 +49,21 @@
 }
 .auth-box {
   position: relative; text-align: center; isolation: isolate;
-  border: 1px solid transparent; border-radius: 28px;
-  background:
-    radial-gradient(ellipse 85% 58% at 50% -10%, #653bc04a, transparent) padding-box,
-    linear-gradient(155deg, #191827, #11111d 70%) padding-box,
-    linear-gradient(143deg, #79619c, #3a324e 34%, #2b273d 65%, #473965) border-box;
-  box-shadow: inset 0 1px 0 #fff1, 0 1px 1px #0005, 0 30px 80px #01010688;
+  border-radius: 28px; border-color: #f1f8ff7a #e5efff45 #d8eaff33;
+  background: radial-gradient(ellipse 85% 54% at 50% -18%, #e4e6ff1c, transparent), var(--glass-panel);
+  box-shadow: var(--glass-elevation), 0 32px 76px #0205105c;
   padding: clamp(36px, 3.5vw, 52px) clamp(30px, 3.2vw, 46px) 30px;
 }
 .auth-box::before {
   content: ""; position: absolute; top: -1px; height: 1px; left: 22%; right: 22%;
-  background: linear-gradient(90deg, transparent, #dfcaff, transparent);
-  filter: drop-shadow(0 0 6px #ab84ff);
+  background: linear-gradient(90deg, transparent, #f6faff, transparent);
+  filter: drop-shadow(0 0 6px #cfddff);
 }
 .auth-emblem {
   margin: 0 auto; width: 76px; height: 76px; display: grid; place-items: center; border-radius: 22px;
-  border: 1px solid #766099;
-  background: linear-gradient(155deg, #39304f, #141121 70%);
-  box-shadow: inset 0 2px 2px #ffffff24, inset 0 -1px 3px #77619654, 0 4px #100d1e, 0 7px 12px #09051977, 0 0 46px #8d60fc30;
+  border: 1px solid #eef6ff66;
+  background: var(--glass-face);
+  box-shadow: var(--glass-elevation), 0 0 46px #8d60fc30;
 }
 .auth-emblem .brand-mark { width: 45px; filter: drop-shadow(0 2px 10px #8543ff54); }
 .auth-box .headline { margin: 28px 0 12px; font-size: clamp(30px, 2.55vw, 36px); font-weight: 640; }
@@ -84,18 +82,18 @@
 .auth-submit img { filter: drop-shadow(0 1px 2px #070d1988); }
 .auth-submit svg { stroke-width: 2; transition: transform .18s; }
 .auth-submit:hover svg { transform: translateX(3px); }
-.auth-foot { display: flex; align-items: center; gap: 7px; justify-content: center; color: #aaa5c3; font-size: 12.5px; margin: 20px 0 0; }
+.auth-foot { display: flex; align-items: center; gap: 7px; justify-content: center; color: var(--text-dim); font-size: 12.5px; margin: 20px 0 0; }
 .auth-foot svg { width: 14px; height: 14px; flex-shrink: 0; }
 .auth-install {
   display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px;
-  border-top: 1px solid #ffffff13; padding-top: 23px; margin-top: 28px; font-size: 13px; color: #aaa5c3;
+  border-top: 1px solid var(--border); padding-top: 23px; margin-top: 28px; font-size: 13px; color: var(--text-dim);
 }
-.auth-install a { display: inline-flex; align-items: center; gap: 4px; color: #bea4ff; font-weight: 550; }
+.auth-install a { display: inline-flex; align-items: center; gap: 4px; color: #cfb9ff; font-weight: 550; }
 .auth-install a:hover { color: #e1d2ff; }
 .auth-install svg { width: 14px; height: 14px; stroke-width: 2; }
 .wallet .notice { margin: 14px 0 0; }
 .wallet-warning {
-  border: 1px solid #615187; background: #161325; padding: 18px;
+  border-color: #cebcff59; padding: 18px;
   text-align: left; display: grid; gap: 14px; border-radius: 14px;
 }
 .wallet-warning strong { display: flex; align-items: center; gap: 8px; }
@@ -120,7 +118,8 @@
   .auth-nav .status-dot { padding-left: 16px; }
   .auth-ground {
     min-height: calc(100svh - 66px); padding: 16px 18px 40px;
-    background: radial-gradient(ellipse 92% 55% at 50% 38%, #2717449e, transparent), #08080f;
+    background: radial-gradient(ellipse 92% 55% at 50% 38%, #2717449e, transparent),
+      radial-gradient(ellipse 64% 42% at 95% 78%, #78bcff16, transparent), #08080f;
   }
   .auth-layout { width: min(100%, 442px); grid-template-columns: minmax(0, 1fr); gap: 0; }
   .auth-art { width: min(80%, 34svh); min-width: 184px; margin: -8px 0 14px; }
