@@ -249,13 +249,18 @@ func (s *Server) handleUsage(w http.ResponseWriter, r *http.Request) {
 // walletChallengeTTL is how long a sign-in message may wait for a signature.
 const walletChallengeTTL = 5 * time.Minute
 
-// walletChallenges holds the sign-in message issued to each address. The
+// walletChallenges holds the sign-in message for each host and address. The
 // server keeps the message, so the client can neither choose its text nor
 // replay an old one: verify only accepts a signature over what is stored here,
 // and each message can be used once.
 type walletChallenges struct {
 	mu      sync.Mutex
-	pending map[string]walletChallenge // lowercase address -> challenge
+	pending map[walletChallengeKey]walletChallenge
+}
+
+type walletChallengeKey struct {
+	host    string
+	address string // lowercase
 }
 
 type walletChallenge struct {
@@ -264,10 +269,10 @@ type walletChallenge struct {
 }
 
 func newWalletChallenges() *walletChallenges {
-	return &walletChallenges{pending: map[string]walletChallenge{}}
+	return &walletChallenges{pending: make(map[walletChallengeKey]walletChallenge)}
 }
 
-func (c *walletChallenges) put(address, message string) {
+func (c *walletChallenges) put(key walletChallengeKey, message string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	now := time.Now()
@@ -278,15 +283,15 @@ func (c *walletChallenges) put(address, message string) {
 			}
 		}
 	}
-	c.pending[address] = walletChallenge{message: message, expires: now.Add(walletChallengeTTL)}
+	c.pending[key] = walletChallenge{message: message, expires: now.Add(walletChallengeTTL)}
 }
 
-// take removes and returns the live challenge for address.
-func (c *walletChallenges) take(address string) (string, bool) {
+// take consumes only a challenge issued for the same dashboard and wallet.
+func (c *walletChallenges) take(key walletChallengeKey) (string, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	ch, ok := c.pending[address]
-	delete(c.pending, address)
+	ch, ok := c.pending[key]
+	delete(c.pending, key)
 	return ch.message, ok && time.Now().Before(ch.expires)
 }
 
@@ -320,7 +325,7 @@ func (s *Server) handleWalletNonce(w http.ResponseWriter, r *http.Request) {
 	// The domain is the host the browser is on, so a signature gathered for
 	// another site is worthless here, and wallets can warn on a mismatch.
 	message := wallet.Message(r.Host, req.Address, hex.EncodeToString(nonce), time.Now())
-	s.challenges.put(strings.ToLower(req.Address), message)
+	s.challenges.put(walletChallengeKey{host: r.Host, address: strings.ToLower(req.Address)}, message)
 	writeJSON(w, http.StatusOK, map[string]string{"message": message})
 }
 
@@ -338,7 +343,7 @@ func (s *Server) handleWalletVerify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	address := strings.ToLower(req.Address)
-	message, ok := s.challenges.take(address)
+	message, ok := s.challenges.take(walletChallengeKey{host: r.Host, address: address})
 	if !ok {
 		writeError(w, http.StatusBadRequest, "that sign-in attempt timed out; start again")
 		return

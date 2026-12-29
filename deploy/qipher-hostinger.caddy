@@ -6,13 +6,22 @@
 }
 respond @credentials 404
 
-# A reverse proxy changes Host to the backend. Sign the exact Vercel domain
-# only for wallet challenges from our production dashboard. Never reflect an
-# arbitrary Origin or X-Forwarded-Host in the sign-in message.
+# Vercel changes Host to the API host. Restore the same, fixed dashboard host
+# when issuing and verifying each challenge. Never echo a client-supplied host.
+@qipherWallet {
+	host srv2315679.hstgr.cloud
+	method POST
+	path /auth/wallet/nonce /auth/wallet/verify
+	header Origin https://app.qipher.xyz
+}
+reverse_proxy @qipherWallet 127.0.0.1:8080 {
+	header_up Host app.qipher.xyz
+}
+
 @vercelWallet {
 	host srv2315679.hstgr.cloud
 	method POST
-	path /auth/wallet/nonce
+	path /auth/wallet/nonce /auth/wallet/verify
 	header Origin https://python-two-xi.vercel.app
 }
 reverse_proxy @vercelWallet 127.0.0.1:8080 {

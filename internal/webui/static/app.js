@@ -272,6 +272,12 @@ function walletSection(inviteInput, onNeedsInvite, startNotice) {
       const [address] = await provider.request({ method: "eth_requestAccounts" });
       if (!address) throw new Error("No account was shared.");
       const { message } = await api("POST", "/auth/wallet/nonce", { address });
+      // Never ask the wallet to sign a challenge intended for a different site.
+      if (typeof message !== "string" ||
+          !message.startsWith(`${location.host} wants you to sign in with your Ethereum account:\n${address}\n`) ||
+          !message.includes(`\nURI: https://${location.host}\n`)) {
+        throw new Error("The sign-in message doesn’t match this site or wallet. Refresh the page and try again.");
+      }
       const hexMessage = "0x" + Array.from(new TextEncoder().encode(message), (b) => b.toString(16).padStart(2, "0")).join("");
       const signature = await provider.request({ method: "personal_sign", params: [hexMessage, address] });
       const res = await fetch("/auth/wallet/verify", {

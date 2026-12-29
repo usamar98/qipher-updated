@@ -5,8 +5,9 @@ const source = "internal/webui/static";
 const output = ".vercel/output";
 // Only Qipher's production dashboard gets the Hostinger backend by default.
 // Forks and preview deployments must opt in to a trusted API explicitly.
+const dashboardHosts = ["app.qipher.xyz", "python-two-xi.vercel.app"];
 const qipherProduction = process.env.VERCEL_ENV === "production" &&
-  process.env.VERCEL_PROJECT_PRODUCTION_URL === "python-two-xi.vercel.app";
+  dashboardHosts.includes(process.env.VERCEL_PROJECT_PRODUCTION_URL);
 const origin = process.env.SANDBOX_API_URL?.trim() ??
   (qipherProduction ? "https://srv2315679.hstgr.cloud" : "");
 const routes = [

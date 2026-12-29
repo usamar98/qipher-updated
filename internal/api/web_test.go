@@ -38,6 +38,7 @@ type browser struct {
 	ts   *httptest.Server
 	c    *http.Client
 	csrf bool
+	host string // Host passed by the dashboard's reverse proxy, if set
 }
 
 func newBrowser(t *testing.T, ts *httptest.Server) *browser {
@@ -48,6 +49,9 @@ func newBrowser(t *testing.T, ts *httptest.Server) *browser {
 func (b *browser) do(method, path, body string) (*http.Response, string) {
 	b.t.Helper()
 	req, _ := http.NewRequest(method, b.ts.URL+path, strings.NewReader(body))
+	if b.host != "" {
+		req.Host = b.host
+	}
 	req.Header.Set("Content-Type", "application/json")
 	if b.csrf {
 		req.Header.Set(csrfHeader, csrfValue)
@@ -252,6 +256,38 @@ func TestWalletSignupAndLogin(t *testing.T) {
 	b2 := newBrowser(t, ts)
 	if resp, body := b2.walletLogin(key, addr, ""); resp.StatusCode != http.StatusOK {
 		t.Errorf("wallet login: %d %s", resp.StatusCode, body)
+	}
+}
+
+func TestWalletChallengesStayOnTheirDashboard(t *testing.T) {
+	ts := newWebTestAPI(t)
+	key, err := secp256k1.GeneratePrivateKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := wallet.AddressFromPublicKey(key.PubKey().SerializeUncompressed())
+	app, alias := newBrowser(t, ts), newBrowser(t, ts)
+	app.host, alias.host = "app.qipher.xyz", "python-two-xi.vercel.app"
+
+	_, body := app.do("POST", "/auth/wallet/nonce", `{"address":"`+addr+`"}`)
+	var challenge struct{ Message string }
+	if err := json.Unmarshal([]byte(body), &challenge); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(challenge.Message, app.host+" wants you to sign in") ||
+		!strings.Contains(challenge.Message, "\nURI: https://"+app.host+"\n") {
+		t.Fatalf("unexpected wallet domain in %q", challenge.Message)
+	}
+	verify := `{"address":"` + addr + `","signature":"` + wallet.Sign(key, challenge.Message) + `","invite_code":"invite-123"}`
+	if resp, _ := alias.do("POST", "/auth/wallet/verify", verify); resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("different dashboard accepted the challenge, status %d", resp.StatusCode)
+	}
+	// Starting a sign-in on another domain must not overwrite the first challenge.
+	if resp, _ := alias.do("POST", "/auth/wallet/nonce", `{"address":"`+addr+`"}`); resp.StatusCode != http.StatusOK {
+		t.Fatalf("alias challenge failed, status %d", resp.StatusCode)
+	}
+	if resp, body := app.do("POST", "/auth/wallet/verify", verify); resp.StatusCode != http.StatusCreated {
+		t.Fatalf("original dashboard lost its challenge: %d %s", resp.StatusCode, body)
 	}
 }
 
