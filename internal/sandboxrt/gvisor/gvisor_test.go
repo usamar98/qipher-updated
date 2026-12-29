@@ -96,9 +96,8 @@ func stdoutOf(t *testing.T, resp *http.Response) string {
 	return b.String()
 }
 
-// ptyRun runs cmd on a terminal (90x30) inside the Lab and returns what
-// the terminal showed.
-func ptyRun(t *testing.T, c *http.Client, cmd string) string {
+// ptyRun runs cmd (or the default login shell) on a 90x30 terminal.
+func ptyRun(t *testing.T, c *http.Client, cmd, input string) string {
 	t.Helper()
 	body, _ := json.Marshal(map[string]any{"cmd": cmd, "cols": 90, "rows": 30})
 	resp := call(t, c, "POST", "/pty", string(body))
@@ -108,6 +107,12 @@ func ptyRun(t *testing.T, c *http.Client, cmd string) string {
 	}
 	var info struct{ ID string }
 	_ = json.NewDecoder(resp.Body).Decode(&info)
+	if input != "" {
+		data, _ := json.Marshal(map[string][]byte{"data": []byte(input)})
+		if resp := call(t, c, "POST", "/pty/"+info.ID+"/input", string(data)); resp.StatusCode != http.StatusNoContent {
+			t.Fatalf("terminal input: %s", resp.Status)
+		}
+	}
 	var screen strings.Builder
 	sc := bufio.NewScanner(call(t, c, "GET", "/pty/"+info.ID+"/output", "").Body)
 	for sc.Scan() {
@@ -136,6 +141,26 @@ func TestOCISpecResources(t *testing.T) {
 	}
 }
 
+func TestLabHostname(t *testing.T) {
+	rt := &Runtime{cfg: Config{Network: "isolated"}}
+	dir := t.TempDir()
+	if err := rt.writeNetFiles(dir); err != nil {
+		t.Fatal(err)
+	}
+	spec := rt.ociSpec(sandboxrt.Spec{ID: "x"}, "/rootfs", dir, "/netns")
+	if got := spec["hostname"]; got != "lab" {
+		t.Errorf("OCI hostname = %q, want lab", got)
+	}
+	hostname, err := os.ReadFile(filepath.Join(dir, "hostname"))
+	if err != nil || string(hostname) != "lab\n" {
+		t.Errorf("hostname file = %q, %v", hostname, err)
+	}
+	hosts, err := os.ReadFile(filepath.Join(dir, "hosts"))
+	if err != nil || !strings.Contains(string(hosts), "127.0.0.1\tlab\n") || strings.Contains(string(hosts), "sandbox") {
+		t.Errorf("hosts file = %q, %v", hosts, err)
+	}
+}
+
 func TestSandboxLifecycle(t *testing.T) {
 	rt := newTestRuntime(t)
 	ctx := context.Background()
@@ -157,9 +182,15 @@ func TestSandboxLifecycle(t *testing.T) {
 		t.Errorf("process output = %q", got)
 	}
 
-	if got := ptyRun(t, c, "stty size; tty; echo pty-ok"); !strings.Contains(got, "30 90") ||
+	if got := ptyRun(t, c, "stty size; tty; echo pty-ok", ""); !strings.Contains(got, "30 90") ||
 		!strings.Contains(got, "/dev/pts/") || !strings.Contains(got, "pty-ok") {
 		t.Errorf("terminal output = %q", got)
+	}
+
+	// Use the same login shell as Workspace, including its actual prompt.
+	screen := ptyRun(t, c, "", "uname -n; cat /etc/hostname; hostname -f; exit\n")
+	if !strings.Contains(screen, "root@lab:") || !strings.Contains(strings.ReplaceAll(screen, "\r\n", "\n"), "lab\nlab\nlab\n") {
+		t.Errorf("login terminal = %q", screen)
 	}
 
 	call(t, c, "PUT", "/files?path=data.csv", "a,b\n1,2\n3,4\n")
@@ -169,7 +200,7 @@ func TestSandboxLifecycle(t *testing.T) {
 	}
 
 	// A web server inside the Lab, reached through envd's port proxy.
-	call(t, c, "PUT", "/files?path=www/index.html", "hello from the sandbox")
+	call(t, c, "PUT", "/files?path=www/index.html", "hello from the Lab")
 	go func() { // runs until the Lab stops; errors surface via the checks below
 		req, _ := http.NewRequest("POST", "http://envd/process/run",
 			strings.NewReader(`{"cmd":"cd www && exec python3 -m http.server 8000","timeout_ms":20000}`))
@@ -189,7 +220,7 @@ func TestSandboxLifecycle(t *testing.T) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	if string(body) != "hello from the sandbox" {
+	if string(body) != "hello from the Lab" {
 		t.Errorf("preview body = %q", body)
 	}
 

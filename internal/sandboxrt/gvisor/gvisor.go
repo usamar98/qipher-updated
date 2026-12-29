@@ -27,6 +27,7 @@ import (
 )
 
 const (
+	labHostname   = "lab"
 	envdInSandbox = "/usr/local/bin/envd"
 	socketDir     = "/run/envd"
 	socketName    = "envd.sock"
@@ -231,8 +232,8 @@ func (r *Runtime) Create(ctx context.Context, spec sandboxrt.Spec) (sandboxrt.In
 	return inst, nil
 }
 
-// writeNetFiles writes the Lab's /etc/resolv.conf and /etc/hosts. Host
-// resolvers such as systemd-resolved (127.0.0.53) are unreachable from inside.
+// writeNetFiles keeps the Lab's hostname and loopback lookup in sync with
+// its UTS namespace. Host resolvers such as 127.0.0.53 are unreachable inside.
 func (r *Runtime) writeNetFiles(dir string) error {
 	var resolv strings.Builder
 	for _, ns := range r.cfg.DNS {
@@ -241,7 +242,11 @@ func (r *Runtime) writeNetFiles(dir string) error {
 	if err := os.WriteFile(filepath.Join(dir, "resolv.conf"), []byte(resolv.String()), 0o644); err != nil {
 		return err
 	}
-	hosts := "127.0.0.1\tlocalhost sandbox\n::1\tlocalhost ip6-localhost ip6-loopback\n"
+	if err := os.WriteFile(filepath.Join(dir, "hostname"), []byte(labHostname+"\n"), 0o644); err != nil {
+		return err
+	}
+	// A separate canonical name lets hostname -f return the Lab's name.
+	hosts := "127.0.0.1\tlocalhost\n127.0.0.1\t" + labHostname + "\n::1\tlocalhost ip6-localhost ip6-loopback\n"
 	return os.WriteFile(filepath.Join(dir, "hosts"), []byte(hosts), 0o644)
 }
 
@@ -290,7 +295,7 @@ func (r *Runtime) ociSpec(spec sandboxrt.Spec, rootfs, dir, netns string) map[st
 	}
 	return map[string]any{
 		"ociVersion": "1.0.2",
-		"hostname":   "sandbox",
+		"hostname":   labHostname,
 		"process": map[string]any{
 			"terminal": false,
 			"user":     map[string]int{"uid": 0, "gid": 0},
@@ -310,6 +315,7 @@ func (r *Runtime) ociSpec(spec sandboxrt.Spec, rootfs, dir, netns string) map[st
 			{"destination": socketDir, "type": "bind", "source": hostSocketDir, "options": []string{"rbind", "rw"}},
 			{"destination": "/etc/resolv.conf", "type": "bind", "source": filepath.Join(dir, "resolv.conf"), "options": []string{"rbind", "ro"}},
 			{"destination": "/etc/hosts", "type": "bind", "source": filepath.Join(dir, "hosts"), "options": []string{"rbind", "ro"}},
+			{"destination": "/etc/hostname", "type": "bind", "source": filepath.Join(dir, "hostname"), "options": []string{"rbind", "ro"}},
 		},
 		"linux": linux,
 	}
