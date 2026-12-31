@@ -32,9 +32,10 @@ with Lab.create("code-interpreter", timeout=300) as lab:
   - **Terminal** runs an interactive shell that stays open when you switch tabs or reload.
   - **Files** lets you browse, edit and upload files. The list updates as files change.
   - **Preview** runs background commands and shows their output and public URLs.
-- **Lab** lists your active Labs and history. You can reopen or stop a running Lab here.
 - **API keys** lets you create and revoke keys for the SDK.
-- **Tools** is locked and unavailable.
+- **Platform** groups Qipher's five products.
+  - **Lab** lists active Labs and history. You can reopen or stop a running Lab here.
+  - **Twin**, **Agent**, **Quantum** and **Confidential** open their product descriptions on [Qipher](https://qipher.xyz/#workspace) in a new tab.
 - **Docs** contains the Python SDK reference. You can also open it before signing in.
 
 Data lives in SQLite (`/var/lib/sandboxd/sandboxd.db`):

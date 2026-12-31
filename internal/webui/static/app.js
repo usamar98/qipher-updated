@@ -83,7 +83,10 @@ const ICONS = {
   overview: [[3, 3], [14, 3], [3, 14], [14, 14]].map(([x, y]) => ["rect", { x, y, width: 7, height: 7, rx: 1.5 }]),
   workspace: [["polyline", { points: "4 17 10 11 4 5" }], ["line", { x1: 12, y1: 19, x2: 20, y2: 19 }]],
   lab: [["path", { d: "M21 8l-9-5-9 5 9 5 9-5z" }], ["path", { d: "M3 8v8l9 5 9-5V8" }], ["line", { x1: 12, y1: 13, x2: 12, y2: 21 }]],
-  tools: [["path", { d: "M14.7 6.3 18 3a6 6 0 0 0-7.6 7.6l-7 7a2.12 2.12 0 0 0 3 3l7-7A6 6 0 0 0 21 6l-3.3 3.3a1 1 0 0 1-1.4 0l-1.6-1.6a1 1 0 0 1 0-1.4Z" }]],
+  twin: [["rect", { x: 3, y: 3, width: 12, height: 12, rx: 2 }], ["rect", { x: 9, y: 9, width: 12, height: 12, rx: 2 }]],
+  agent: [["rect", { x: 4, y: 7, width: 16, height: 13, rx: 4 }], ["path", { d: "M12 7V3H9m0 9v3m6-3v3M2 12v3m20-3v3" }]],
+  quantum: [["circle", { cx: 12, cy: 12, r: 1.5, fill: "currentColor" }],
+    ...[-45, 45].map(angle => ["ellipse", { cx: 12, cy: 12, rx: 11, ry: 4.5, transform: `rotate(${angle} 12 12)` }])],
   keys: [["circle", { cx: 7.5, cy: 15.5, r: 4.5 }], ["path", { d: "M10.7 12.3L20 3" }], ["path", { d: "M16 7l3 3" }], ["path", { d: "M18 5l2 2" }]],
   docs: [["path", { d: "M6 3h9l4 4v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" }], ["path", { d: "M15 3v4h4" }], ["line", { x1: 8, y1: 12, x2: 16, y2: 12 }], ["line", { x1: 8, y1: 16, x2: 14, y2: 16 }]],
   signout: [["path", { d: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" }], ["polyline", { points: "16 17 21 12 16 7" }], ["line", { x1: 21, y1: 12, x2: 9, y2: 12 }]],
@@ -239,14 +242,13 @@ const go = (page) => () => (location.hash = `#/${page}`);
 
 // ---------------------------------------------------------------- shell & routing
 
-const NAV = [
-  ["overview", "Overview"],
-  ["workspace", "Workspace"],
-  ["lab", "Lab"],
-  ["keys", "API keys"],
-  ["docs", "Docs"],
-];
-const PAGES = { overview: Overview, workspace: Workspace, lab: Lab, keys: Keys, docs: Docs };
+const PAGES = {
+  overview: { label: "Overview", view: Overview },
+  workspace: { label: "Workspace", view: Workspace },
+  keys: { label: "API keys", view: Keys },
+  lab: { label: "Lab", view: Lab },
+  docs: { label: "Docs", view: Docs },
+};
 
 function route() {
   const name = location.hash.replace(/^#\/?/, "").split("/")[0];
@@ -259,7 +261,8 @@ function route() {
 function topbar(current) {
   return h("header", { class: current ? "topbar" : "topbar auth-nav" },
     h("a", { class: "wordmark", href: "#/overview", "aria-label": BRAND }, mark(), BRAND),
-    current && h("div", { class: "breadcrumb" }, "Dashboard", icon("chevron"), h("strong", {}, NAV.find(([id]) => id === current)[1])),
+    current && h("div", { class: "breadcrumb" }, current === "lab" ? "Platform" : "Dashboard",
+      icon("chevron"), h("strong", {}, PAGES[current].label)),
     !current && h("button", { class: "auth-docs ghost", type: "button", "aria-haspopup": "dialog", onclick: openDocs }, icon("book"), h("span", {}, "Docs")),
     disconnected ? h("span", { class: "status-dot disconnected" }, "API disconnected")
       : h("span", { class: "status-dot" }, "API connected"),
@@ -281,18 +284,27 @@ async function render() {
   const requested = route();
   const current = available(requested) ? requested : "overview";
   const main = h("main", { id: "main", class: "main grid-ground", "data-page": current });
-  const navItem = ([id, label]) => available(id)
-    ? h("a", { class: "rail-row", href: `#/${id}`, "aria-current": id === current ? "page" : null }, icon(id), label)
-    : h("button", { class: "rail-row", disabled: true, title: "Connect a Lab server to enable this section" }, icon(id), label, icon("lock"));
+  const navItem = (id) => available(id)
+    ? h("a", { class: "rail-row", href: `#/${id}`, "aria-current": id === current ? "page" : null }, icon(id), PAGES[id].label)
+    : h("button", { class: "rail-row", disabled: true, title: "Connect a Lab server to enable this section" }, icon(id), PAGES[id].label, icon("lock"));
+  const productLink = (id, label, symbol = id) => h("a", {
+    class: "rail-row", href: `https://qipher.xyz/#${id}`, target: "_blank", rel: "noopener noreferrer",
+    title: `Qipher ${label} (opens in a new tab)`,
+  }, icon(symbol), label, icon("external"));
   const rail = h("nav", { class: "rail", "aria-label": "Sections" },
     h("div", { class: "rail-section" },
       h("div", { class: "rail-label" }, "Dashboard"),
-      NAV.filter(([id]) => id !== "docs").map(navItem),
-      h("button", { class: "rail-row rail-tools", type: "button", disabled: true, title: "Tools are locked" },
-        icon("tools"), "Tools", icon("lock"))),
+      navItem("overview"), navItem("workspace"), navItem("keys")),
+    h("section", { class: "rail-section rail-platform", "aria-labelledby": "platform-heading" },
+      h("h2", { id: "platform-heading" }, "Platform"),
+      navItem("lab"),
+      productLink("twin", "Twin"),
+      productLink("agent", "Agent"),
+      productLink("quantum", "Quantum"),
+      productLink("confidential", "Confidential", "shield")),
     h("div", { class: "rail-section" },
       h("div", { class: "rail-label" }, "Resources"),
-      NAV.filter(([id]) => id === "docs").map(navItem)),
+      navItem("docs")),
     state.me && h("div", { class: "rail-foot" },
       h("button", { class: "rail-row", title: "Sign out", "aria-label": "Sign out", onclick: logout }, icon("signout"), h("span", {}, "Sign out")),
       h("a", { class: "rail-row help", href: "https://github.com/usamar98/qipher-updated#readme", target: "_blank", rel: "noopener noreferrer" }, icon("help"), h("span", {}, "Get Help")),
@@ -304,7 +316,7 @@ async function render() {
 
   root.replaceChildren(topbar(current), h("div", { class: "shell" }, rail, main));
   try {
-    await PAGES[current](main);
+    await PAGES[current].view(main);
   } catch (err) {
     if (err.status === 401) { state.me = null; return render(); }
     main.append(panel("UNAVAILABLE", "CONTROL PLANE", padded(h("span", { class: "dim" }, err.message))));
